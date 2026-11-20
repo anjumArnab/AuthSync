@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import '../../../shared/providers/safe_notifier.dart';
 import '../../auth/data/auth_service.dart';
 
 /// Display name for the profile: the display name if set, otherwise a
@@ -27,7 +28,7 @@ String profileInitialsFrom(String? email) {
   return 'US';
 }
 
-class ProfileProvider extends ChangeNotifier {
+class ProfileProvider extends SafeNotifier {
   final AuthService _authService;
 
   ProfileProvider(this._authService);
@@ -36,7 +37,6 @@ class ProfileProvider extends ChangeNotifier {
   String _email = '';
   String _initials = 'US';
   bool _isLoading = true;
-  bool _disposed = false;
 
   String get name => _name;
   String get email => _email;
@@ -45,7 +45,7 @@ class ProfileProvider extends ChangeNotifier {
 
   Future<void> load() async {
     _isLoading = true;
-    _notify();
+    notify();
     try {
       final email = _authService.getCurrentUserEmail();
       final displayName = _authService.getCurrentUserDisplayName();
@@ -59,18 +59,8 @@ class ProfileProvider extends ChangeNotifier {
       _initials = 'US';
     }
     _isLoading = false;
-    _notify();
+    notify();
   }
 
   Future<void> signOut() => _authService.signOut();
-
-  void _notify() {
-    if (!_disposed) notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
-  }
 }
