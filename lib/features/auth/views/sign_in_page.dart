@@ -3,6 +3,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../data/auth_service.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
+import '../../../core/di/service_locator.dart';
 
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key});
@@ -18,7 +19,7 @@ class _SignInPageState extends State<SignInPage> {
   bool _isPasswordVisible = false;
   bool _isLoading = false; // Add loading state
 
-  final AuthService _authService = AuthService(); // Initialize AuthService
+  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   @override
   void dispose() {

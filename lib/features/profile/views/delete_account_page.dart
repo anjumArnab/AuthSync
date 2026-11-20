@@ -5,6 +5,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
+import '../../../core/di/service_locator.dart';
 
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
@@ -21,7 +22,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
   bool _isPasswordVisible = false;
   bool _isLoading = false;
 
-  final AuthService _authService = AuthService(); // Initialize AuthService
+  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   @override
   void initState() {

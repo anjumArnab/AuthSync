@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../auth/data/auth_service.dart';
+import '../../../core/di/service_locator.dart';
 
 class ProfilePage extends StatefulWidget {
   const ProfilePage({super.key});
@@ -12,7 +13,7 @@ class ProfilePage extends StatefulWidget {
 }
 
 class _ProfilePageState extends State<ProfilePage> {
-  final AuthService _authService = AuthService();
+  final AuthService _authService = sl<AuthService>();
 
   // State variables for user data
   String _userName = "";

@@ -3,6 +3,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../auth/data/auth_service.dart';
+import '../../../core/di/service_locator.dart';
 
 class UpdateEmailPage extends StatefulWidget {
   const UpdateEmailPage({super.key});
@@ -15,7 +16,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
   final _formKey = GlobalKey<FormState>();
   final _newEmailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final AuthService _authService = AuthService();
+  final AuthService _authService = sl<AuthService>();
 
   String? currentEmail;
   bool _passwordVisible = false;

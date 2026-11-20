@@ -9,6 +9,7 @@ import '../../auth/data/auth_service.dart';
 import '../data/multi_account_manager.dart';
 import '../data/account_switching_response.dart';
 import '../../auth/widgets/auth_field.dart';
+import '../../../core/di/service_locator.dart';
 
 class AccountsPage extends StatefulWidget {
   const AccountsPage({super.key});
@@ -18,7 +19,7 @@ class AccountsPage extends StatefulWidget {
 }
 
 class _AccountsPageState extends State<AccountsPage> {
-  final AuthService _authService = AuthService();
+  final AuthService _authService = sl<AuthService>();
   int _selectedAccountIndex = -1;
   List<StoredAccount> _accounts = [];
   bool _isLoading = true;

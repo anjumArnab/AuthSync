@@ -5,8 +5,11 @@ import '../../accounts/data/account_switching_response.dart';
 import '../../accounts/data/stored_account.dart';
 
 class AuthService {
-  final FirebaseAuth _auth = FirebaseAuth.instance;
-  final MultiAccountManager _multiAccountManager = MultiAccountManager();
+  final FirebaseAuth _auth;
+  final MultiAccountManager _multiAccountManager;
+
+  AuthService(this._multiAccountManager, {FirebaseAuth? auth})
+      : _auth = auth ?? FirebaseAuth.instance;
 
   // Get current user
   User? get currentUser => _auth.currentUser;

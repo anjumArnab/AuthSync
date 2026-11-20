@@ -5,6 +5,7 @@ import 'dart:async';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../data/auth_service.dart';
+import '../../../core/di/service_locator.dart';
 
 class EmailVerificationPage extends StatefulWidget {
   const EmailVerificationPage({super.key});
@@ -14,7 +15,7 @@ class EmailVerificationPage extends StatefulWidget {
 }
 
 class _EmailVerificationPageState extends State<EmailVerificationPage> {
-  final AuthService _authService = AuthService();
+  final AuthService _authService = sl<AuthService>();
 
   bool _isEmailVerified = false;
   bool _isInitialCheckLoading = true;

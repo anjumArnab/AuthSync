@@ -5,6 +5,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../data/auth_service.dart';
+import '../../../core/di/service_locator.dart';
 
 class PhoneVerificationPage extends StatefulWidget {
   const PhoneVerificationPage({
@@ -16,7 +17,7 @@ class PhoneVerificationPage extends StatefulWidget {
 }
 
 class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
-  final AuthService _authService = AuthService();
+  final AuthService _authService = sl<AuthService>();
   final TextEditingController _phoneController = TextEditingController();
 
   String _selectedCountryCode = '+1';

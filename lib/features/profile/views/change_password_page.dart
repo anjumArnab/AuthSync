@@ -5,6 +5,7 @@ import '../../auth/widgets/auth_field.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/custom_button.dart';
+import '../../../core/di/service_locator.dart';
 
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key});
@@ -24,7 +25,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _isConfirmPasswordVisible = false;
   bool _isUpdating = false;
 
-  final AuthService _authService = AuthService(); // Initialize AuthService
+  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   // Password validation requirements
   bool _hasMinLength = false;
