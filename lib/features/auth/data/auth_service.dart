@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'dart:async';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import '../../accounts/data/multi_account_manager.dart';
@@ -193,6 +194,33 @@ class AuthService {
     } catch (e) {
       throw Exception('Phone verification failed: ${e.toString()}');
     }
+  }
+
+  /// Sends an SMS code and returns the verification id once it was sent.
+  /// Throws if verification fails or times out before a code is sent.
+  Future<String> sendPhoneVerificationCode(String phoneNumber) async {
+    final completer = Completer<String>();
+
+    await signInWithPhone(
+      phoneNumber: phoneNumber,
+      // Instant verification is not auto-signed-in; the user enters the code.
+      verificationCompleted: (_) {},
+      verificationFailed: (e) {
+        if (!completer.isCompleted) {
+          completer.completeError(e.message ?? 'Verification failed');
+        }
+      },
+      codeSent: (verificationId, _) {
+        if (!completer.isCompleted) completer.complete(verificationId);
+      },
+      codeAutoRetrievalTimeout: (_) {
+        if (!completer.isCompleted) {
+          completer.completeError('Verification timed out. Please try again.');
+        }
+      },
+    );
+
+    return completer.future;
   }
 
   // Phone sign in with SMS code
