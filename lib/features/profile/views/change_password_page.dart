@@ -6,6 +6,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key});
@@ -92,7 +93,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         SnackBarHelper.success(context, 'Password updated successfully!');
 
         // Navigate back after successful update
-        Navigator.pop(context);
+        RouteHelper.back(context);
       }
     } catch (e) {
       // Show error message
@@ -117,7 +118,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: _isUpdating ? null : () => Navigator.pop(context),
+          onPressed: _isUpdating ? null : () => RouteHelper.back(context),
         ),
         title: const Text(
           'Change Password',

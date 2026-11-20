@@ -4,6 +4,7 @@ import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../auth/data/auth_service.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class UpdateEmailPage extends StatefulWidget {
   const UpdateEmailPage({super.key});
@@ -108,7 +109,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop(); // Close dialog
-                Navigator.of(context).pop(); // Go back to previous page
+                RouteHelper.back(this.context); // Go back to previous page
               },
               child: const Text('Got it'),
             ),
@@ -127,7 +128,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Update Email',

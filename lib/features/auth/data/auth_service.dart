@@ -52,7 +52,8 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint(
+              'Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
 
@@ -98,7 +99,8 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint(
+              'Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
       return result;
@@ -143,7 +145,8 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint(
+              'Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
       return result;

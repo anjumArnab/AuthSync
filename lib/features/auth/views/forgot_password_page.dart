@@ -5,6 +5,7 @@ import '../widgets/auth_field.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -102,9 +103,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Forgot Password',
@@ -187,11 +186,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
               // Back to Sign In Link
               TextButton(
-                onPressed: _isLoading
-                    ? null
-                    : () {
-                        Navigator.of(context).pop();
-                      },
+                onPressed: _isLoading ? null : () => RouteHelper.back(context),
                 child: const Text(
                   'Back to Sign In',
                   style: TextStyle(
@@ -266,8 +261,8 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
               CustomButton(
                 label: 'Got it',
                 onPressed: () {
-                  Navigator.of(context).pop();
-                  Navigator.of(context).pop();
+                  Navigator.of(context).pop(); // Close dialog
+                  RouteHelper.back(this.context); // Back to sign in
                 },
               )
             ],

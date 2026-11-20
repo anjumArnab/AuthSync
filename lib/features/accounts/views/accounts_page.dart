@@ -10,6 +10,7 @@ import '../../auth/data/auth_service.dart';
 import '../providers/accounts_provider.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class AccountsPage extends StatelessWidget {
   const AccountsPage({super.key});
@@ -59,7 +60,7 @@ class _AccountsViewState extends State<_AccountsView> {
 
   Future<void> _navigateToSignIn(BuildContext context) async {
     final provider = context.read<AccountsProvider>();
-    final result = await Navigator.pushNamed(context, '/sign-in');
+    final result = await RouteHelper.pushSignIn(context);
 
     // If a new account was added, reload the accounts list
     if (result == true) await provider.load();
@@ -80,7 +81,7 @@ class _AccountsViewState extends State<_AccountsView> {
     if (!context.mounted) return;
     _show(context, result);
     if (result.outcome == AccountsOutcome.success) {
-      Navigator.of(context).pop(true);
+      RouteHelper.back(context, true);
     }
   }
 
@@ -246,7 +247,7 @@ class _AccountsViewState extends State<_AccountsView> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Accounts',

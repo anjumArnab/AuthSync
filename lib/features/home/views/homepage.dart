@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import '../../auth/widgets/gradient_button.dart';
+import '../../../core/routing/route_helper.dart';
 
 class Homepage extends StatefulWidget {
   const Homepage({super.key});
@@ -88,7 +89,7 @@ class _HomepageState extends State<Homepage> {
               GradientButton(
                 label: 'Get Started',
                 onTap: () {
-                  Navigator.pushNamed(context, '/create-account');
+                  RouteHelper.pushCreateAccount(context);
                 },
               ),
 
@@ -106,7 +107,7 @@ class _HomepageState extends State<Homepage> {
                     children: [
                       WidgetSpan(
                         child: GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/sign-in'),
+                          onTap: () => RouteHelper.pushSignIn(context),
                           child: const Text(
                             'Sign In',
                             style: TextStyle(
