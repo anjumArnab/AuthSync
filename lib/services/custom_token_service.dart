@@ -1,19 +1,19 @@
 import 'dart:convert';
-import 'package:http/http.dart' as http;
 import 'package:firebase_auth/firebase_auth.dart';
+import '../core/constants/api_constants.dart';
+import '../core/network/api_client.dart';
+import '../core/network/api_exception.dart';
 import '../models/custom_token_response.dart';
 import '../models/user_profile_response.dart';
 
 class CustomTokenService {
-  static const String _baseUrl =
-      'http://10.0.2.2:3000/api'; // for android virtual device 'http://10.0.2.2:3000/api' and for web 'http://localhost:3000/api';
-  static const Duration _timeout = Duration(seconds: 30);
+  static final ApiClient _api = ApiClient(baseUrl: ApiConstants.baseUrl);
 
   // Generate custom token for a user
   static Future<CustomTokenResponse> generateCustomToken(String uid) async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
+      final idToken = await _freshIdToken();
+      if (idToken == null) {
         return CustomTokenResponse(
           success: false,
           error: 'Unauthorized',
@@ -21,30 +21,18 @@ class CustomTokenService {
         );
       }
 
-      final idToken = await user.getIdToken(true);
-
-      final response = await http
-          .post(
-            Uri.parse('$_baseUrl/generateCustomToken'),
-            headers: {
-              'Content-Type': 'application/json',
-              'Authorization': 'Bearer $idToken',
-            },
-            body: json.encode({'uid': uid}),
-          )
-          .timeout(_timeout);
-
-      final responseData = json.decode(response.body);
-
-      if (response.statusCode == 200) {
-        return CustomTokenResponse.fromJson(responseData);
-      } else {
-        return CustomTokenResponse(
-          success: false,
-          error: responseData['error'] ?? 'Unknown error',
-          message: responseData['message'] ?? 'Failed to generate custom token',
-        );
-      }
+      final data = await _api.post(
+        ApiConstants.generateCustomTokenPath,
+        body: {'uid': uid},
+        bearerToken: idToken,
+      );
+      return CustomTokenResponse.fromJson(data as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      return CustomTokenResponse(
+        success: false,
+        error: e.error ?? _errorLabel(e),
+        message: e.message,
+      );
     } catch (e) {
       return CustomTokenResponse(
         success: false,
@@ -57,8 +45,8 @@ class CustomTokenService {
   // Get user profile from server
   static Future<UserProfileResponse> getUserProfile(String uid) async {
     try {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
+      final idToken = await _freshIdToken();
+      if (idToken == null) {
         return UserProfileResponse(
           success: false,
           error: 'Unauthorized',
@@ -66,27 +54,17 @@ class CustomTokenService {
         );
       }
 
-      final idToken = await user.getIdToken(true);
-
-      final response = await http.get(
-        Uri.parse('$_baseUrl/userProfile/$uid'),
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': 'Bearer $idToken',
-        },
-      ).timeout(_timeout);
-
-      final responseData = json.decode(response.body);
-
-      if (response.statusCode == 200) {
-        return UserProfileResponse.fromJson(responseData);
-      } else {
-        return UserProfileResponse(
-          success: false,
-          error: responseData['error'] ?? 'Unknown error',
-          message: responseData['message'] ?? 'Failed to get user profile',
-        );
-      }
+      final data = await _api.get(
+        ApiConstants.userProfilePath(uid),
+        bearerToken: idToken,
+      );
+      return UserProfileResponse.fromJson(data as Map<String, dynamic>);
+    } on ApiException catch (e) {
+      return UserProfileResponse(
+        success: false,
+        error: e.error ?? _errorLabel(e),
+        message: e.message,
+      );
     } catch (e) {
       return UserProfileResponse(
         success: false,
@@ -99,15 +77,24 @@ class CustomTokenService {
   // Check server health
   static Future<bool> checkServerHealth() async {
     try {
-      final response = await http
-          .get(Uri.parse('${_baseUrl.replaceAll('/api', '')}/health'))
-          .timeout(_timeout);
-
-      return response.statusCode == 200;
+      await _api.get(ApiConstants.healthPath);
+      return true;
     } catch (e) {
       return false;
     }
   }
+
+  static Future<String?> _freshIdToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    return user?.getIdToken(true);
+  }
+
+  static String _errorLabel(ApiException e) => switch (e.type) {
+        ApiErrorType.timeout || ApiErrorType.noConnection => 'NetworkError',
+        ApiErrorType.unauthorized => 'Unauthorized',
+        ApiErrorType.forbidden => 'Forbidden',
+        _ => 'Unknown error',
+      };
 
   // Extract user information from custom token
   static Map<String, dynamic>? extractTokenPayload(String token) {
