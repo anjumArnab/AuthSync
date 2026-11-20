@@ -1,15 +1,17 @@
 // ignore_for_file: deprecated_member_use
 
-import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../data/auth_service.dart';
+import '../providers/phone_code_provider.dart';
+import '../../../shared/models/action_result.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class PhoneVerificationCodePage extends StatefulWidget {
+class PhoneVerificationCodePage extends StatelessWidget {
   final String verificationId;
   final String phoneNumber;
 
@@ -20,48 +22,34 @@ class PhoneVerificationCodePage extends StatefulWidget {
   });
 
   @override
-  State<PhoneVerificationCodePage> createState() =>
-      _PhoneVerificationCodePageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => PhoneCodeProvider(
+        sl<AuthService>(),
+        verificationId: verificationId,
+        phoneNumber: phoneNumber,
+      ),
+      child: const _PhoneVerificationCodeView(),
+    );
+  }
 }
 
-class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
-  final _authService = sl<AuthService>();
+class _PhoneVerificationCodeView extends StatefulWidget {
+  const _PhoneVerificationCodeView();
 
+  @override
+  State<_PhoneVerificationCodeView> createState() =>
+      _PhoneVerificationCodeViewState();
+}
+
+class _PhoneVerificationCodeViewState
+    extends State<_PhoneVerificationCodeView> {
   final List<TextEditingController> _controllers =
       List.generate(6, (index) => TextEditingController());
   final List<FocusNode> _focusNodes = List.generate(6, (index) => FocusNode());
 
-  int _countdown = 60;
-  Timer? _timer;
-  bool _isVerifying = false;
-  bool _isResending = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _startCountdown();
-  }
-
-  void _startCountdown() {
-    _timer?.cancel();
-    setState(() {
-      _countdown = 60;
-    });
-
-    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_countdown > 0 && mounted) {
-        setState(() {
-          _countdown--;
-        });
-      } else {
-        timer.cancel();
-      }
-    });
-  }
-
   @override
   void dispose() {
-    _timer?.cancel();
     for (var controller in _controllers) {
       controller.dispose();
     }
@@ -96,108 +84,39 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
     }
   }
 
-  void _verifyCode() async {
-    if (_isVerifying) return;
+  Future<void> _verifyCode() async {
+    final code = _controllers.map((controller) => controller.text).join();
+    final result = await context.read<PhoneCodeProvider>().verify(code);
+    if (result == null || !mounted) return;
 
-    String code = _controllers.map((controller) => controller.text).join();
-
-    if (code.length != 6) {
-      SnackBarHelper.warning(context, 'Please enter the complete 6-digit code');
+    if (result.isSuccess) {
+      _showSuccessDialog('Phone Sign In Successful', result.message);
       return;
     }
-
-    setState(() {
-      _isVerifying = true;
-    });
-
-    try {
-      final credential = await _authService.signInWithPhoneCredential(
-          verificationId: widget.verificationId, smsCode: code);
-
-      if (credential != null && mounted) {
-        setState(() {
-          _isVerifying = false;
-        });
-
-        _showSuccessDialog('Phone Sign In Successful',
-            'You have successfully signed in with your phone number.');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isVerifying = false;
-        });
-
-        // Clear the input fields for retry
-        _clearCodeFields();
-        SnackBarHelper.error(context, _getErrorMessage(e.toString()));
-      }
+    if (result.status == ActionStatus.error) {
+      // Clear the input fields for retry
+      _clearCodeFields();
     }
+    SnackBarHelper.result(context, result);
   }
 
-  void _resendCode() async {
-    if (_isResending || _countdown > 0) return;
+  Future<void> _resendCode() async {
+    final provider = context.read<PhoneCodeProvider>();
+    final phoneNumber = provider.phoneNumber;
+    final result = await provider.resend();
+    if (!mounted) return;
 
-    setState(() {
-      _isResending = true;
-    });
-
-    try {
-      await _authService.signInWithPhone(
-        phoneNumber: widget.phoneNumber,
-        verificationCompleted: (credential) async {
-          try {
-            await _authService.signInWithPhoneCredential(
-              verificationId: widget.verificationId,
-              smsCode: '',
-            );
-          } catch (e) {
-            if (mounted) {
-              SnackBarHelper.error(context, e.toString());
-            }
-          }
-        },
-        verificationFailed: (e) {
-          if (mounted) {
-            setState(() {
-              _isResending = false;
-            });
-            SnackBarHelper.error(context, e.message ?? 'Verification failed');
-          }
-        },
-        codeSent: (verificationId, resendToken) {
-          if (mounted) {
-            setState(() {
-              _isResending = false;
-            });
-            // Update verification ID for the new code
-
-            RouteHelper.replaceWithPhoneVerificationCode(
-              context,
-              PhoneVerificationArgs(
-                verificationId: verificationId,
-                phoneNumber: widget.phoneNumber,
-              ),
-            );
-            SnackBarHelper.success(context, 'New verification code sent!');
-          }
-        },
-        codeAutoRetrievalTimeout: (verificationId) {
-          // Handle timeout if needed
-        },
+    if (result.isSuccess) {
+      // Fresh screen (and countdown) for the new verification id.
+      RouteHelper.replaceWithPhoneVerificationCode(
+        context,
+        PhoneVerificationArgs(
+          verificationId: result.data!,
+          phoneNumber: phoneNumber,
+        ),
       );
-
-      if (mounted) {
-        _startCountdown();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isResending = false;
-        });
-        SnackBarHelper.error(context, e.toString());
-      }
     }
+    SnackBarHelper.result(context, result);
   }
 
   void _clearCodeFields() {
@@ -239,19 +158,9 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
     );
   }
 
-  String _getErrorMessage(String error) {
-    if (error.contains('invalid-verification-code')) {
-      return 'Invalid verification code. Please check and try again.';
-    } else if (error.contains('session-expired')) {
-      return 'Verification session expired. Please request a new code.';
-    } else if (error.contains('too-many-requests')) {
-      return 'Too many attempts. Please try again later.';
-    }
-    return 'Verification failed. Please try again.';
-  }
-
   @override
   Widget build(BuildContext context) {
+    final state = context.watch<PhoneCodeProvider>();
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -318,7 +227,7 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
 
             // Phone number
             Text(
-              widget.phoneNumber,
+              state.phoneNumber,
               style: const TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w600,
@@ -391,17 +300,19 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
 
             // Verify button
             CustomButton(
-              label: _isVerifying ? 'Verifying...' : 'Verify Code',
-              onPressed: _isVerifying ? null : _verifyCode,
-              isLoading: _isVerifying,
+              label: state.isVerifying ? 'Verifying...' : 'Verify Code',
+              onPressed: state.isVerifying ? null : _verifyCode,
+              isLoading: state.isVerifying,
             ),
 
             const SizedBox(height: 24),
 
             // Resend code text
             GestureDetector(
-              onTap: (_countdown == 0 && !_isResending) ? _resendCode : null,
-              child: _isResending
+              onTap: (state.countdown == 0 && !state.isResending)
+                  ? _resendCode
+                  : null,
+              child: state.isResending
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
@@ -426,13 +337,13 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
                       ],
                     )
                   : Text(
-                      _countdown > 0
-                          ? "Didn't receive code? Resend in 0:${_countdown.toString().padLeft(2, '0')}"
+                      state.countdown > 0
+                          ? "Didn't receive code? Resend in 0:${state.countdown.toString().padLeft(2, '0')}"
                           : "Didn't receive code? Resend",
                       style: TextStyle(
                         fontSize: 14,
-                        color: _countdown > 0 ? Colors.grey : Colors.blue,
-                        fontWeight: _countdown == 0
+                        color: state.countdown > 0 ? Colors.grey : Colors.blue,
+                        fontWeight: state.countdown == 0
                             ? FontWeight.w600
                             : FontWeight.normal,
                       ),

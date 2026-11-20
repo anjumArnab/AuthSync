@@ -197,4 +197,5 @@ flutter test
 | `MultiAccountManager` | Account switching logic |
 | `AccountStorageService` | Encrypted local storage |
 | `CustomTokenService` | Server communication via `ApiClient` |
-| `AccountsProvider` / `ProfileProvider` | Screen state for the accounts and profile pages |
+| `AuthProvider` | App-wide auth state (current user); the router redirects based on it |
+| Screen providers | One `ChangeNotifier` per screen (accounts, profile, sign-in, sign-up, phone, email verification, password and email changes, delete account) holding loading state and actions; pages keep only controllers and UI |

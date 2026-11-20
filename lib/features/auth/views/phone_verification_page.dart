@@ -1,30 +1,38 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import 'package:flutter/services.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
-import '../data/auth_service.dart';
+import '../providers/phone_verification_provider.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class PhoneVerificationPage extends StatefulWidget {
-  const PhoneVerificationPage({
-    super.key,
-  });
+class PhoneVerificationPage extends StatelessWidget {
+  const PhoneVerificationPage({super.key});
 
   @override
-  State<PhoneVerificationPage> createState() => _PhoneVerificationPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<PhoneVerificationProvider>(),
+      child: const _PhoneVerificationPageView(),
+    );
+  }
 }
 
-class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
-  final AuthService _authService = sl<AuthService>();
+class _PhoneVerificationPageView extends StatefulWidget {
+  const _PhoneVerificationPageView();
+
+  @override
+  State<_PhoneVerificationPageView> createState() =>
+      _PhoneVerificationPageState();
+}
+
+class _PhoneVerificationPageState extends State<_PhoneVerificationPageView> {
   final TextEditingController _phoneController = TextEditingController();
 
   String _selectedCountryCode = '+1';
   bool _isPhoneValid = false;
-  bool _isSendingCode = false;
-  String? _verificationId;
 
   final List<Map<String, String>> _countryCodes = [
     {'code': '+1', 'country': 'US', 'name': 'United States'},
@@ -62,47 +70,23 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     return '$_selectedCountryCode$digitsOnly';
   }
 
-  void _sendVerificationCode() async {
-    if (!_isPhoneValid || _isSendingCode) return;
+  Future<void> _sendVerificationCode() async {
+    final provider = context.read<PhoneVerificationProvider>();
+    if (!_isPhoneValid || provider.isSendingCode) return;
 
-    setState(() {
-      _isSendingCode = true;
-    });
-
-    String fullPhoneNumber = _getFullPhoneNumber();
-    try {
-      _authService.signInWithPhone(
-          phoneNumber: fullPhoneNumber,
-          verificationCompleted: (PhoneAuthCredential credential) {},
-          verificationFailed: (FirebaseAuthException e) {},
-          codeSent: (String verificationId, int? resendToken) {
-            _showCodeSentDialog();
-            if (mounted) {
-              setState(() {
-                _isSendingCode = false;
-                _verificationId = verificationId;
-              });
-            }
-          },
-          codeAutoRetrievalTimeout: (String verificationId) {
-            if (mounted) {
-              setState(() {
-                _verificationId = verificationId;
-              });
-            }
-          });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isSendingCode = false;
-        });
-        SnackBarHelper.error(context, e.toString());
-      }
+    final result = await provider.sendCode(_getFullPhoneNumber());
+    if (!mounted) return;
+    if (result.isSuccess) {
+      _showCodeSentDialog(result.data!);
+    } else {
+      SnackBarHelper.result(context, result);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isSendingCode =
+        context.watch<PhoneVerificationProvider>().isSendingCode;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -230,11 +214,11 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
 
               // Send Code Button
               GradientButton(
-                label: _isSendingCode ? 'Sending Code...' : 'Send Code',
-                onTap: (_isPhoneValid && !_isSendingCode)
+                label: isSendingCode ? 'Sending Code...' : 'Send Code',
+                onTap: (_isPhoneValid && !isSendingCode)
                     ? _sendVerificationCode
                     : null,
-                child: _isSendingCode
+                child: isSendingCode
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -352,7 +336,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     );
   }
 
-  void _showCodeSentDialog() {
+  void _showCodeSentDialog(String verificationId) {
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -403,18 +387,13 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                 label: 'Continue',
                 onTap: () {
                   Navigator.of(context).pop(); // Close dialog
-                  if (_verificationId != null) {
-                    RouteHelper.pushPhoneVerificationCode(
-                      this.context,
-                      PhoneVerificationArgs(
-                        verificationId: _verificationId!,
-                        phoneNumber: _getFullPhoneNumber(),
-                      ),
-                    );
-                  } else {
-                    SnackBarHelper.error(context,
-                        'Verification ID not available. Please try again.');
-                  }
+                  RouteHelper.pushPhoneVerificationCode(
+                    this.context,
+                    PhoneVerificationArgs(
+                      verificationId: verificationId,
+                      phoneNumber: _getFullPhoneNumber(),
+                    ),
+                  );
                 },
               ),
             ],

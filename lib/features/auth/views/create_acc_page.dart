@@ -1,19 +1,32 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
-import '../data/auth_service.dart';
+import '../providers/create_account_provider.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class CreateAccountPage extends StatefulWidget {
+class CreateAccountPage extends StatelessWidget {
   const CreateAccountPage({super.key});
 
   @override
-  State<CreateAccountPage> createState() => _CreateAccountPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<CreateAccountProvider>(),
+      child: const _CreateAccountPageView(),
+    );
+  }
 }
 
-class _CreateAccountPageState extends State<CreateAccountPage> {
+class _CreateAccountPageView extends StatefulWidget {
+  const _CreateAccountPageView();
+
+  @override
+  State<_CreateAccountPageView> createState() => _CreateAccountPageState();
+}
+
+class _CreateAccountPageState extends State<_CreateAccountPageView> {
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -23,9 +36,6 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
   bool _isPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
   bool _agreeToTerms = false;
-  bool _isLoading = false; // Add loading state
-
-  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   @override
   void dispose() {
@@ -47,60 +57,23 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
         _agreeToTerms;
   }
 
-  // Function to handle account creation
   Future<void> _createAccount() async {
     if (!_isFormValid) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    final result = await context.read<CreateAccountProvider>().createAccount(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+          displayName: _fullNameController.text.trim(),
+        );
 
-    try {
-      // Create account with AuthService
-      final result = await _authService.createAccount(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-        displayName: _fullNameController.text.trim(),
-      );
-
-      if (result != null) {
-        // Send email verification
-        try {
-          await _authService.sendEmailVerification();
-        } catch (e) {
-          // Email verification failed, but account was created
-          debugPrint('Email verification failed: $e');
-        }
-
-        // Show success message
-        if (mounted) {
-          SnackBarHelper.success(
-            context,
-            "Account created successfully! Please check your email for verification.",
-          );
-        }
-
-        // Navigate to ProfilePage
-        if (mounted) {
-          RouteHelper.goProfile(context);
-        }
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
+    if (result == null || !mounted) return;
+    SnackBarHelper.result(context, result);
+    if (result.isSuccess) RouteHelper.goProfile(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<CreateAccountProvider>().isLoading;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -303,9 +276,9 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
               // Create Account Button
               GradientButton(
                 label: 'Create Account',
-                isEnabled: _isFormValid && !_isLoading,
-                onTap: _isLoading ? null : _createAccount,
-                child: _isLoading
+                isEnabled: _isFormValid && !isLoading,
+                onTap: isLoading ? null : _createAccount,
+                child: isLoading
                     ? const SizedBox(
                         width: 20,
                         height: 20,

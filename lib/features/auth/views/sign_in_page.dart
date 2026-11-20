@@ -1,26 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
-import '../data/auth_service.dart';
+import '../providers/sign_in_provider.dart';
+import '../../../shared/models/action_result.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class SignInPage extends StatefulWidget {
+class SignInPage extends StatelessWidget {
   const SignInPage({super.key});
 
   @override
-  State<SignInPage> createState() => _SignInPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<SignInProvider>(),
+      child: const _SignInPageView(),
+    );
+  }
 }
 
-class _SignInPageState extends State<SignInPage> {
+class _SignInPageView extends StatefulWidget {
+  const _SignInPageView();
+
+  @override
+  State<_SignInPageView> createState() => _SignInPageState();
+}
+
+class _SignInPageState extends State<_SignInPageView> {
   final TextEditingController _emailController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>(); // Add form key
   bool _isPasswordVisible = false;
-  bool _isLoading = false; // Add loading state
-
-  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   @override
   void dispose() {
@@ -29,95 +40,33 @@ class _SignInPageState extends State<SignInPage> {
     super.dispose();
   }
 
-  // Function to handle sign in
   Future<void> _signIn() async {
     if (!_formKey.currentState!.validate()) return;
-
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      // Sign in with AuthService
-      final result = await _authService.signInWithEmail(
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
-
-      if (result != null) {
-        // Show success message
-        if (mounted) {
-          SnackBarHelper.success(context,
-              'Welcome back, ${result.user?.displayName ?? result.user?.email?.split('@')[0] ?? 'User'}!');
-        }
-
-        // Navigate to ProfilePage
-        if (mounted) {
-          RouteHelper.goProfile(context);
-        }
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
+    final result = await context.read<SignInProvider>().signInWithEmail(
+          _emailController.text.trim(),
+          _passwordController.text,
+        );
+    _handleResult(result);
   }
 
   Future<void> _signInWithGoogle() async {
-    try {
-      final result = await _authService.signInWithGoogle();
-      if (result != null) {
-        // Show success message
-        if (mounted) {
-          SnackBarHelper.success(context,
-              'Welcome back, ${result.user?.displayName ?? result.user?.email?.split('@')[0] ?? 'User'}!');
-        }
-
-        // Navigate to ProfilePage
-        if (mounted) {
-          RouteHelper.goProfile(context);
-        }
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    }
+    _handleResult(await context.read<SignInProvider>().signInWithGoogle());
   }
 
   Future<void> _signInWithFacebook() async {
-    try {
-      final result = await _authService.signInWithFacebook();
-      if (result != null) {
-        // Show success message
-        if (mounted) {
-          SnackBarHelper.success(context,
-              'Welcome back, ${result.user?.displayName ?? result.user?.email?.split('@')[0] ?? 'User'}!');
-        }
+    _handleResult(await context.read<SignInProvider>().signInWithFacebook());
+  }
 
-        // Navigate to ProfilePage
-        if (mounted) {
-          RouteHelper.goProfile(context);
-        }
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    }
+  /// Null means nothing to report (e.g. the user cancelled).
+  void _handleResult(ActionResult? result) {
+    if (result == null || !mounted) return;
+    SnackBarHelper.result(context, result);
+    if (result.isSuccess) RouteHelper.goProfile(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<SignInProvider>().isLoading;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -228,10 +177,10 @@ class _SignInPageState extends State<SignInPage> {
 
                     // Sign In Button
                     GradientButton(
-                      label: _isLoading ? 'Signing In...' : 'Sign In',
-                      isEnabled: !_isLoading,
-                      onTap: _isLoading ? null : _signIn,
-                      child: _isLoading
+                      label: isLoading ? 'Signing In...' : 'Sign In',
+                      isEnabled: !isLoading,
+                      onTap: isLoading ? null : _signIn,
+                      child: isLoading
                           ? const SizedBox(
                               width: 20,
                               height: 20,
