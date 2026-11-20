@@ -62,61 +62,96 @@ flowchart TD
     style O fill:#fce4ec
 ```
 
+## Project Structure
+
+```
+lib/
+├─ main.dart                  # Firebase init, service locator, routes
+├─ core/
+│  ├─ constants/              # ApiConstants (base URL, paths, timeout)
+│  ├─ network/                # ApiClient + ApiException
+│  └─ di/                     # get_it service locator
+├─ features/
+│  ├─ auth/                   # AuthService, sign-in / sign-up / verification pages
+│  ├─ accounts/               # Multi-account switching (manager, storage, provider)
+│  ├─ token/                  # CustomTokenService + server response models
+│  ├─ profile/                # Profile, email, password, delete-account pages
+│  └─ home/
+└─ shared/widgets/            # Reusable buttons and snack bars
+authsync-server/
+├─ server.js                  # Entry point (init Firebase, listen)
+└─ src/
+   ├─ app.js                  # Express app (helmet, CORS, rate limit, routes)
+   ├─ config/firebase.js      # Admin SDK setup
+   ├─ middleware/             # ID-token verification, 404 / error handlers
+   └─ routes/                 # /health and /api routes
+```
+
 ## Server Setup
 
 ### Prerequisites
-- Node.js 14+
+- Node.js 18+
 - Firebase Project with Admin SDK and Service Account Key
 
 ### Installation
 
-1. **Clone and install dependencies**
+1. **Install dependencies**
 ```bash
-cd server
-npm install express firebase-admin cors express-rate-limit helmet dotenv
+cd authsync-server
+npm install
 ```
 
 2. **Environment Setup**
-Create `.env` file:
+Copy `.env.example` to `.env` and fill it in:
 ```env
 PORT=3000
 NODE_ENV=production
 FIREBASE_PROJECT_ID=your-project-id
 FIREBASE_SERVICE_ACCOUNT_KEY={"type":"service_account",...}
+CORS_ORIGINS=https://your-web-app.example.com
 ```
+`CORS_ORIGINS` is a comma-separated allow-list for browser clients. Native mobile
+apps are unaffected. If unset, any origin is allowed outside production and none in
+production.
 
 3. **Service Account Key**
 - Download from Firebase Console > Project Settings > Service Accounts
-- Either place as `serviceAccountKey.json` in the root for server file or set in `.env`
+- Either place it as `serviceAccountKey.json` next to `server.js`, or set it in `.env`
 
 4. **Start Server**
 ```bash
-npm start
+npm start        # production
+npm run dev      # auto-reload with nodemon
+npm test         # smoke tests
 ```
 
 ### API Endpoints
-- `GET /health` - Health check
-- `POST /api/generateCustomToken` - Generate custom token
-- `GET /api/userProfile/:uid` - Get user profile
+All `/api` routes require `Authorization: Bearer <Firebase ID token>`.
+
+- `GET /health` - Health check (no auth)
+- `POST /api/generateCustomToken` - Generate a custom token for your own UID
+- `GET /api/userProfile/:uid` - Get your user profile
 
 ## Flutter Setup
 
-### Dependencies
-```yaml
-dependencies:
-  firebase_core: ^3.12.1
-  firebase_auth: ^5.5.1
-  google_sign_in: ^7.2.0
-  flutter_facebook_auth: ^7.1.2
-  flutter_secure_storage: ^9.2.4
-  http: ^1.5.0
+```bash
+flutter pub get
+flutter run
+```
+
+The app finds the server automatically: `http://10.0.2.2:3000` on the Android
+emulator and `http://localhost:3000` elsewhere. Point it at another server with:
+
+```bash
+flutter run --dart-define=API_BASE_URL=https://your-server.example.com
 ```
 
 ### Usage Example
 
+Services are registered in `lib/core/di/service_locator.dart` and resolved with `sl`:
+
 ```dart
-// Initialize
-final authService = AuthService();
+final authService = sl<AuthService>();
 
 // Sign in and store account
 await authService.signInWithEmail(
@@ -136,19 +171,28 @@ if (response.result == AccountSwitchResult.success) {
 final accounts = await authService.getAllStoredAccounts();
 ```
 
+### Testing
+```bash
+flutter analyze
+flutter test
+```
+
 ## Security Features
 
 - **Token Encryption**: Local storage with `flutter_secure_storage`
-- **Server Validation**: ID token verification for all requests
+- **Server Validation**: Every `/api` route verifies the Firebase ID token and that it belongs to the requested UID
 - **Rate Limiting**: 100 requests per 15 minutes per IP
 - **Auto Cleanup**: Expired tokens removed automatically
 - **Secure Headers**: Helmet.js security middleware
+- **CORS**: Configurable origin allow-list
 
 ## Key Classes
 
 | Class | Purpose |
 |-------|---------|
+| `ApiClient` | HTTP wrapper: base URL, auth header, timeout, typed `ApiException` errors |
 | `AuthService` | Main authentication interface |
 | `MultiAccountManager` | Account switching logic |
 | `AccountStorageService` | Encrypted local storage |
-| `CustomTokenService` | Server communication |
+| `CustomTokenService` | Server communication via `ApiClient` |
+| `AccountsProvider` / `ProfileProvider` | Screen state for the accounts and profile pages |
