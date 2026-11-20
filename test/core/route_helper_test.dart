@@ -1,5 +1,3 @@
-import 'dart:async';
-import 'package:authsync/core/routing/go_router_refresh_stream.dart';
 import 'package:authsync/core/routing/route_helper.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,21 +44,5 @@ void main() {
         expect(signedIn(path), isNull, reason: path);
       }
     });
-  });
-
-  test('GoRouterRefreshStream notifies on every stream event', () async {
-    final controller = StreamController<int>();
-    final refresh = GoRouterRefreshStream(controller.stream);
-    var count = 0;
-    refresh.addListener(() => count++);
-
-    controller
-      ..add(1)
-      ..add(2);
-    await Future<void>.delayed(Duration.zero);
-
-    expect(count, 2);
-    refresh.dispose();
-    await controller.close();
   });
 }

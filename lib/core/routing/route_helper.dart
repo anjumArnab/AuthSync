@@ -1,4 +1,3 @@
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import '../../features/accounts/views/accounts_page.dart';
@@ -13,7 +12,6 @@ import '../../features/profile/views/change_password_page.dart';
 import '../../features/profile/views/delete_account_page.dart';
 import '../../features/profile/views/profile_page.dart';
 import '../../features/profile/views/update_email_page.dart';
-import 'go_router_refresh_stream.dart';
 
 /// Arguments for the phone verification code screen, passed as route `extra`.
 class PhoneVerificationArgs {
@@ -59,22 +57,17 @@ class RouteHelper {
 
   // ---- Router ----
 
-  /// Builds the app router. Defaults to the live FirebaseAuth session; both
-  /// [isLoggedIn] and [authChanges] can be overridden (e.g. in tests).
+  /// Builds the app router. [refresh] re-runs the redirect when it notifies
+  /// (the auth state), and [isLoggedIn] reads the current auth state.
   static GoRouter createRouter({
-    bool Function()? isLoggedIn,
-    Stream<dynamic>? authChanges,
+    required Listenable refresh,
+    required bool Function() isLoggedIn,
   }) {
-    final loggedIn =
-        isLoggedIn ?? () => FirebaseAuth.instance.currentUser != null;
-
     return GoRouter(
       initialLocation: root,
-      refreshListenable: GoRouterRefreshStream(
-        authChanges ?? FirebaseAuth.instance.authStateChanges(),
-      ),
+      refreshListenable: refresh,
       redirect: (context, state) =>
-          redirectFor(state.uri.path, isLoggedIn: loggedIn()),
+          redirectFor(state.uri.path, isLoggedIn: isLoggedIn()),
       routes: [
         // Placeholder: always redirected to home or profile.
         GoRoute(
