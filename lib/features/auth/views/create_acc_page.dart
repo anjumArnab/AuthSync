@@ -68,7 +68,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
           await _authService.sendEmailVerification();
         } catch (e) {
           // Email verification failed, but account was created
-          print('Email verification failed: $e');
+          debugPrint('Email verification failed: $e');
         }
 
         // Show success message
@@ -265,7 +265,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                         children: [
                           WidgetSpan(
                             child: GestureDetector(
-                              onTap: () => print('Terms tapped'),
+                              onTap: () => debugPrint('Terms tapped'),
                               child: const Text(
                                 'Terms',
                                 style: TextStyle(
@@ -280,7 +280,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                           const TextSpan(text: ' and '),
                           WidgetSpan(
                             child: GestureDetector(
-                              onTap: () => print('Privacy Policy tapped'),
+                              onTap: () => debugPrint('Privacy Policy tapped'),
                               child: const Text(
                                 'Privacy Policy',
                                 style: TextStyle(

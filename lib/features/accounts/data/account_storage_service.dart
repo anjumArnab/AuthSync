@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'stored_account.dart';
@@ -235,10 +236,10 @@ class AccountStorageService {
       }
 
       if (hasExpiredTokens) {
-        print('Cleaned up expired tokens');
+        debugPrint('Cleaned up expired tokens');
       }
     } catch (e) {
-      print('Error cleaning up expired tokens: ${e.toString()}');
+      debugPrint('Error cleaning up expired tokens: ${e.toString()}');
     }
   }
 }

@@ -231,7 +231,7 @@ class AccountCard extends StatelessWidget {
         ),
       );
     } catch (e) {
-      print('DEBUG: Error building account card: $e');
+      debugPrint('DEBUG: Error building account card: $e');
       return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(

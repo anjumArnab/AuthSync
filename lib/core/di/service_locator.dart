@@ -3,7 +3,9 @@ import '../constants/api_constants.dart';
 import '../network/api_client.dart';
 import '../../features/accounts/data/account_storage_service.dart';
 import '../../features/accounts/data/multi_account_manager.dart';
+import '../../features/accounts/providers/accounts_provider.dart';
 import '../../features/auth/data/auth_service.dart';
+import '../../features/profile/providers/profile_provider.dart';
 import '../../features/token/data/custom_token_service.dart';
 
 /// Global service locator. Call [setupServiceLocator] once before `runApp`.
@@ -31,4 +33,9 @@ void setupServiceLocator() {
   sl.registerLazySingleton<AuthService>(
     () => AuthService(sl<MultiAccountManager>()),
   );
+
+  // Providers (state holders): one instance per screen, so factories.
+  sl.registerFactory<AccountsProvider>(
+      () => AccountsProvider(sl<AuthService>()));
+  sl.registerFactory<ProfileProvider>(() => ProfileProvider(sl<AuthService>()));
 }
