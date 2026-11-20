@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../widgets/snack_bar_helper.dart';
-import '../services/auth_service.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
+import '../data/auth_service.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 

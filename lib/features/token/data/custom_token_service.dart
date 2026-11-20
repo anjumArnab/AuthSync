@@ -1,10 +1,10 @@
 import 'dart:convert';
 import 'package:firebase_auth/firebase_auth.dart';
-import '../core/constants/api_constants.dart';
-import '../core/network/api_client.dart';
-import '../core/network/api_exception.dart';
-import '../models/custom_token_response.dart';
-import '../models/user_profile_response.dart';
+import '../../../core/constants/api_constants.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_exception.dart';
+import 'custom_token_response.dart';
+import 'user_profile_response.dart';
 
 class CustomTokenService {
   static final ApiClient _api = ApiClient(baseUrl: ApiConstants.baseUrl);

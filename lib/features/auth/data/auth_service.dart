@@ -1,8 +1,8 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
-import 'multi_account_manager.dart';
-import '../models/account_switching_response.dart';
-import '../models/stored_account.dart';
+import '../../accounts/data/multi_account_manager.dart';
+import '../../accounts/data/account_switching_response.dart';
+import '../../accounts/data/stored_account.dart';
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;

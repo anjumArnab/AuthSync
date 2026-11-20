@@ -3,9 +3,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../widgets/snack_bar_helper.dart';
-import '../widgets/custom_button.dart';
-import '../services/auth_service.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
+import '../../../shared/widgets/custom_button.dart';
+import '../data/auth_service.dart';
 
 class PhoneVerificationCodePage extends StatefulWidget {
   final String verificationId;

@@ -2,9 +2,9 @@
 
 import 'package:flutter/material.dart';
 import 'dart:async';
-import '../widgets/snack_bar_helper.dart';
-import '../widgets/custom_button.dart';
-import '../services/auth_service.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
+import '../../../shared/widgets/custom_button.dart';
+import '../data/auth_service.dart';
 
 class EmailVerificationPage extends StatefulWidget {
   const EmailVerificationPage({super.key});
