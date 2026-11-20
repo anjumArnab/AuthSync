@@ -1,24 +1,33 @@
-import 'dart:async';
 import 'dart:convert';
-import 'package:http/http.dart' as http;
+import 'package:dio/dio.dart';
 import '../constants/api_constants.dart';
 import 'api_exception.dart';
 
-/// Thin wrapper around `package:http`: applies base URL, default headers and
+/// Thin wrapper around `package:dio`: applies base URL, default headers and
 /// timeout, attaches an optional bearer token, decodes JSON, and maps failures
 /// to [ApiException].
 class ApiClient {
-  final String baseUrl;
-  final Duration timeout;
-  final Map<String, String> defaultHeaders;
-  final http.Client _client;
+  final Dio _dio;
 
   ApiClient({
-    required this.baseUrl,
-    this.timeout = ApiConstants.requestTimeout,
-    this.defaultHeaders = const {'Content-Type': 'application/json'},
-    http.Client? client,
-  }) : _client = client ?? http.Client();
+    required String baseUrl,
+    Duration timeout = ApiConstants.requestTimeout,
+    Map<String, String> defaultHeaders = const {
+      'Content-Type': 'application/json',
+    },
+    Dio? dio,
+  }) : _dio = dio ?? Dio() {
+    _dio.options
+      ..baseUrl = baseUrl
+      ..connectTimeout = timeout
+      ..receiveTimeout = timeout
+      ..headers.addAll(defaultHeaders)
+      // Read the raw body so JSON parsing and empty bodies behave the same
+      // for every response.
+      ..responseType = ResponseType.plain;
+  }
+
+  String get baseUrl => _dio.options.baseUrl;
 
   /// GET [path] (relative to [baseUrl]) and return the decoded JSON body.
   Future<dynamic> get(
@@ -28,9 +37,10 @@ class ApiClient {
     Map<String, String>? headers,
   }) {
     return _send(
-      () => _client.get(
-        _uri(path, queryParameters),
-        headers: _headers(bearerToken, headers),
+      () => _dio.get<String>(
+        path,
+        queryParameters: queryParameters,
+        options: _options(bearerToken, headers),
       ),
     );
   }
@@ -44,63 +54,72 @@ class ApiClient {
     Map<String, String>? headers,
   }) {
     return _send(
-      () => _client.post(
-        _uri(path, queryParameters),
-        headers: _headers(bearerToken, headers),
-        body: body == null ? null : jsonEncode(body),
+      () => _dio.post<String>(
+        path,
+        data: body,
+        queryParameters: queryParameters,
+        options: _options(bearerToken, headers),
       ),
     );
   }
 
-  Map<String, String> _headers(
-      String? bearerToken, Map<String, String>? extra) {
-    return {
-      ...defaultHeaders,
-      if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
-      ...?extra,
-    };
-  }
-
-  Uri _uri(String path, Map<String, dynamic>? query) {
-    final uri = Uri.parse('$baseUrl$path');
-    if (query == null || query.isEmpty) return uri;
-    return uri.replace(
-      queryParameters: query.map((k, v) => MapEntry(k, v.toString())),
+  Options _options(String? bearerToken, Map<String, String>? extra) {
+    return Options(
+      headers: {
+        if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',
+        ...?extra,
+      },
     );
   }
 
-  Future<dynamic> _send(Future<http.Response> Function() request) async {
-    final http.Response response;
+  Future<dynamic> _send(Future<Response<String>> Function() request) async {
+    final Response<String> response;
     try {
-      response = await request().timeout(timeout);
-    } on TimeoutException {
-      throw const ApiException(ApiErrorType.timeout, 'Request timed out');
-    } on http.ClientException catch (e) {
-      throw ApiException(ApiErrorType.noConnection, e.message);
+      response = await request();
+    } on DioException catch (e) {
+      throw _mapException(e);
     } catch (e) {
-      // Covers SocketException (dart:io is unavailable on web).
-      throw ApiException(ApiErrorType.noConnection, e.toString());
+      throw ApiException(ApiErrorType.unknown, e.toString());
     }
 
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      throw _statusException(response);
-    }
-
-    if (response.body.isEmpty) return null;
+    final body = response.data;
+    if (body == null || body.isEmpty) return null;
     try {
-      return jsonDecode(response.body);
+      return jsonDecode(body);
     } on FormatException catch (e) {
       throw ApiException(ApiErrorType.parse, e.message);
     }
   }
 
+  ApiException _mapException(DioException e) {
+    switch (e.type) {
+      case DioExceptionType.connectionTimeout:
+      case DioExceptionType.sendTimeout:
+      case DioExceptionType.receiveTimeout:
+      case DioExceptionType.transformTimeout:
+        return const ApiException(ApiErrorType.timeout, 'Request timed out');
+      case DioExceptionType.badResponse:
+        return _statusException(e.response!);
+      case DioExceptionType.cancel:
+      case DioExceptionType.badCertificate:
+        return ApiException(ApiErrorType.unknown, e.message ?? e.type.name);
+      case DioExceptionType.connectionError:
+      case DioExceptionType.unknown:
+        return ApiException(
+          ApiErrorType.noConnection,
+          e.message ?? e.error?.toString() ?? 'No connection',
+        );
+    }
+  }
+
   /// Builds an [ApiException] for a non-2xx response, reading the server's
   /// `{error, message}` body when present.
-  ApiException _statusException(http.Response response) {
+  ApiException _statusException(Response<dynamic> response) {
     String? error;
     String? message;
     try {
-      final body = jsonDecode(response.body);
+      final data = response.data;
+      final body = data is String ? jsonDecode(data) : data;
       if (body is Map) {
         error = body['error']?.toString();
         message = body['message']?.toString();
@@ -123,5 +142,5 @@ class ApiClient {
     );
   }
 
-  void dispose() => _client.close();
+  void dispose() => _dio.close();
 }
