@@ -162,7 +162,8 @@ class AccountsProvider extends SafeNotifier {
         AccountsOutcome.success,
         message: 'Switched to ${account.label}',
       );
-    } on Exception catch (e) {
+    } catch (e) {
+      // AuthService throws Firebase errors as strings, so catch everything.
       return AccountsActionResult(
         AccountsOutcome.error,
         message: 'Authentication failed: $e',

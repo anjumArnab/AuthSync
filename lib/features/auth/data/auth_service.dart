@@ -37,25 +37,7 @@ class AuthService {
 
       // Add to multi-account storage if requested
       if (addToStorage && result.user != null) {
-        try {
-          // Check if account is already stored
-          final isAlreadyStored =
-              await _multiAccountManager.isEmailAlreadyStored(email);
-
-          if (!isAlreadyStored) {
-            await _multiAccountManager.addCurrentAccountToStorage(
-                label: accountLabel);
-          } else {
-            // Sync existing account data
-            await _multiAccountManager.syncCurrentUserData();
-            // Set as active account
-            await _multiAccountManager.setActiveAccount(result.user!.uid);
-          }
-        } catch (e) {
-          // Don't fail the sign-in if storage fails
-          debugPrint(
-              'Warning: Failed to add account to storage: ${e.toString()}');
-        }
+        await _saveSignedInAccount(result.user!.uid, accountLabel);
       }
 
       return result;
@@ -84,25 +66,7 @@ class AuthService {
 
       // Add to multi-account storage if requested
       if (addToStorage && result.user != null) {
-        try {
-          final email = result.user?.email;
-          // Check if account is already stored
-          final isAlreadyStored =
-              await _multiAccountManager.isEmailAlreadyStored(email!);
-          if (!isAlreadyStored) {
-            await _multiAccountManager.addCurrentAccountToStorage(
-                label: accountLabel);
-          } else {
-            // Sync existing account data
-            await _multiAccountManager.syncCurrentUserData();
-            // Set as active account
-            await _multiAccountManager.setActiveAccount(result.user!.uid);
-          }
-        } catch (e) {
-          // Don't fail the sign-in if storage fails
-          debugPrint(
-              'Warning: Failed to add account to storage: ${e.toString()}');
-        }
+        await _saveSignedInAccount(result.user!.uid, accountLabel);
       }
       return result;
     } on FirebaseAuthException catch (e) {
@@ -130,31 +94,35 @@ class AuthService {
 
       // Add to multi-account storage if requested
       if (addToStorage && result.user != null) {
-        try {
-          final email = result.user?.email;
-          // Check if account is already stored
-          final isAlreadyStored =
-              await _multiAccountManager.isEmailAlreadyStored(email!);
-          if (!isAlreadyStored) {
-            await _multiAccountManager.addCurrentAccountToStorage(
-                label: accountLabel);
-          } else {
-            // Sync existing account data
-            await _multiAccountManager.syncCurrentUserData();
-            // Set as active account
-            await _multiAccountManager.setActiveAccount(result.user!.uid);
-          }
-        } catch (e) {
-          // Don't fail the sign-in if storage fails
-          debugPrint(
-              'Warning: Failed to add account to storage: ${e.toString()}');
-        }
+        await _saveSignedInAccount(result.user!.uid, accountLabel);
       }
       return result;
     } on FirebaseAuthException catch (e) {
       throw _handleFirebaseAuthError(e);
     } catch (e) {
       throw Exception('An unexpected error occurred: ${e.toString()}');
+    }
+  }
+
+  // Saves the account that just signed in, with a fresh custom token. Runs on
+  // every sign-in so that an expired stored token is replaced. A storage or
+  // server failure never fails the sign-in itself.
+  Future<void> _saveSignedInAccount(String uid, String? label) async {
+    try {
+      await _multiAccountManager.addCurrentAccountToStorage(label: label);
+      return;
+    } catch (e) {
+      debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
+    }
+
+    // No new token, but an already saved account should still become active.
+    try {
+      if (await _multiAccountManager.accountExists(uid)) {
+        await _multiAccountManager.syncCurrentUserData();
+        await _multiAccountManager.setActiveAccount(uid);
+      }
+    } catch (e) {
+      debugPrint('Warning: Failed to update saved account: ${e.toString()}');
     }
   }
 
