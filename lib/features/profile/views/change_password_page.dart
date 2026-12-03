@@ -1,21 +1,34 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
-import '../../auth/data/auth_service.dart';
+import '../providers/change_password_provider.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class ChangePasswordPage extends StatefulWidget {
+class ChangePasswordPage extends StatelessWidget {
   const ChangePasswordPage({super.key});
 
   @override
-  State<ChangePasswordPage> createState() => _ChangePasswordPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<ChangePasswordProvider>(),
+      child: const _ChangePasswordPageView(),
+    );
+  }
 }
 
-class _ChangePasswordPageState extends State<ChangePasswordPage> {
+class _ChangePasswordPageView extends StatefulWidget {
+  const _ChangePasswordPageView();
+
+  @override
+  State<_ChangePasswordPageView> createState() => _ChangePasswordPageState();
+}
+
+class _ChangePasswordPageState extends State<_ChangePasswordPageView> {
   final _formKey = GlobalKey<FormState>();
   final _currentPasswordController = TextEditingController();
   final _newPasswordController = TextEditingController();
@@ -24,9 +37,6 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   bool _isCurrentPasswordVisible = false;
   bool _isNewPasswordVisible = false;
   bool _isConfirmPasswordVisible = false;
-  bool _isUpdating = false;
-
-  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   // Password validation requirements
   bool _hasMinLength = false;
@@ -60,57 +70,29 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
   bool get _isPasswordValid => _hasMinLength && _hasUppercase && _hasNumber;
 
-  // Function to handle password change
   Future<void> _updatePassword() async {
     if (!_formKey.currentState!.validate()) return;
+
     if (!_isPasswordValid) {
       SnackBarHelper.warning(
           context, 'Please ensure your password meets all requirements');
-
       return;
     }
 
-    // Check if user is signed in
-    if (!_authService.isUserSignedIn()) {
-      SnackBarHelper.error(context, 'Please sign in to change your password');
+    final result = await context.read<ChangePasswordProvider>().changePassword(
+          currentPassword: _currentPasswordController.text,
+          newPassword: _newPasswordController.text,
+        );
 
-      return;
-    }
-
-    setState(() {
-      _isUpdating = true;
-    });
-
-    try {
-      // Change password using AuthService
-      await _authService.changePassword(
-        currentPassword: _currentPasswordController.text,
-        newPassword: _newPasswordController.text,
-      );
-
-      if (mounted) {
-        // Show success message
-        SnackBarHelper.success(context, 'Password updated successfully!');
-
-        // Navigate back after successful update
-        RouteHelper.back(context);
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isUpdating = false;
-        });
-      }
-    }
+    if (!mounted) return;
+    SnackBarHelper.result(context, result);
+    // Navigate back after successful update
+    if (result.isSuccess) RouteHelper.back(context);
   }
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<ChangePasswordProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5FF),
       appBar: AppBar(
@@ -118,7 +100,8 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: _isUpdating ? null : () => RouteHelper.back(context),
+          onPressed:
+              provider.isUpdating ? null : () => RouteHelper.back(context),
         ),
         title: const Text(
           'Change Password',
@@ -156,7 +139,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        'Changing password for: ${_authService.getCurrentUserEmail() ?? 'Current user'}',
+                        'Changing password for: ${provider.currentEmail ?? 'Current user'}',
                         style: const TextStyle(
                           fontSize: 14,
                           color: Colors.grey,
@@ -318,7 +301,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               ),
 
               // Loading indicator
-              if (_isUpdating) ...[
+              if (provider.isUpdating) ...[
                 const SizedBox(height: 24),
                 const Center(
                   child: Column(
@@ -344,9 +327,11 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
 
               // Update Password Button
               CustomButton(
-                label: _isUpdating ? 'Updating Password...' : 'Update Password',
-                onPressed: _isUpdating ? null : _updatePassword,
-                isLoading: _isUpdating,
+                label: provider.isUpdating
+                    ? 'Updating Password...'
+                    : 'Update Password',
+                onPressed: provider.isUpdating ? null : _updatePassword,
+                isLoading: provider.isUpdating,
               ),
             ],
           ),

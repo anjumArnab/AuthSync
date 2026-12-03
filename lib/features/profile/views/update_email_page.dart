@@ -1,34 +1,37 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
-import '../../auth/data/auth_service.dart';
+import '../providers/update_email_provider.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class UpdateEmailPage extends StatefulWidget {
+class UpdateEmailPage extends StatelessWidget {
   const UpdateEmailPage({super.key});
 
   @override
-  State<UpdateEmailPage> createState() => _UpdateEmailPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<UpdateEmailProvider>(),
+      child: const _UpdateEmailPageView(),
+    );
+  }
 }
 
-class _UpdateEmailPageState extends State<UpdateEmailPage> {
+class _UpdateEmailPageView extends StatefulWidget {
+  const _UpdateEmailPageView();
+
+  @override
+  State<_UpdateEmailPageView> createState() => _UpdateEmailPageState();
+}
+
+class _UpdateEmailPageState extends State<_UpdateEmailPageView> {
   final _formKey = GlobalKey<FormState>();
   final _newEmailController = TextEditingController();
   final _passwordController = TextEditingController();
-  final AuthService _authService = sl<AuthService>();
 
-  String? currentEmail;
   bool _passwordVisible = false;
-  bool _isUpdating = false;
-
-  @override
-  void initState() {
-    super.initState();
-    // Get current user's email
-    currentEmail = _authService.getCurrentUserEmail();
-  }
 
   @override
   void dispose() {
@@ -41,46 +44,19 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
     return RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email);
   }
 
-  void _updateEmail() async {
+  Future<void> _updateEmail() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Check if new email is different from current email
-    if (_newEmailController.text.trim().toLowerCase() ==
-        (currentEmail?.toLowerCase() ?? '')) {
-      SnackBarHelper.warning(
-          context, 'New email must be different from current email');
-      return;
-    }
+    final result = await context.read<UpdateEmailProvider>().updateEmail(
+          newEmail: _newEmailController.text.trim(),
+          password: _passwordController.text,
+        );
 
-    setState(() {
-      _isUpdating = true;
-    });
-
-    try {
-      // Call Firebase Auth service to update email
-      await _authService.updateEmail(
-        newEmail: _newEmailController.text.trim(),
-        password: _passwordController.text,
-      );
-
-      // Send email verification to the new email
-      await _authService.sendEmailVerification();
-
-      if (mounted) {
-        setState(() {
-          _isUpdating = false;
-        });
-        _showSuccessDialog();
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isUpdating = false;
-        });
-
-        // Show error message
-        SnackBarHelper.error(context, e.toString());
-      }
+    if (!mounted) return;
+    if (result.isSuccess) {
+      _showSuccessDialog();
+    } else {
+      SnackBarHelper.result(context, result);
     }
   }
 
@@ -121,6 +97,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
 
   @override
   Widget build(BuildContext context) {
+    final provider = context.watch<UpdateEmailProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5FF),
       appBar: AppBar(
@@ -166,7 +143,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
                   border: Border.all(color: Colors.grey.shade200),
                 ),
                 child: Text(
-                  currentEmail ?? 'No email found',
+                  provider.currentEmail ?? 'No email found',
                   style: TextStyle(
                     fontSize: 16,
                     color: Colors.grey.shade600,
@@ -254,7 +231,7 @@ class _UpdateEmailPageState extends State<UpdateEmailPage> {
               CustomButton(
                 label: 'Update Email',
                 onPressed: _updateEmail,
-                isLoading: _isUpdating,
+                isLoading: provider.isUpdating,
               ),
             ],
           ),

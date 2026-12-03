@@ -1,29 +1,39 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
-import '../../auth/data/auth_service.dart';
+import '../providers/delete_account_provider.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class DeleteAccountPage extends StatefulWidget {
+class DeleteAccountPage extends StatelessWidget {
   const DeleteAccountPage({super.key});
 
   @override
-  State<DeleteAccountPage> createState() => _DeleteAccountPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<DeleteAccountProvider>(),
+      child: const _DeleteAccountPageView(),
+    );
+  }
 }
 
-class _DeleteAccountPageState extends State<DeleteAccountPage> {
+class _DeleteAccountPageView extends StatefulWidget {
+  const _DeleteAccountPageView();
+
+  @override
+  State<_DeleteAccountPageView> createState() => _DeleteAccountPageState();
+}
+
+class _DeleteAccountPageState extends State<_DeleteAccountPageView> {
   final TextEditingController _deleteController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
   bool _isDeleteButtonEnabled = false;
   bool _isPasswordVisible = false;
-  bool _isLoading = false;
-
-  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   @override
   void initState() {
@@ -40,41 +50,19 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
     });
   }
 
-  // Function to handle account deletion
   Future<void> _performAccountDeletion() async {
-    setState(() {
-      _isLoading = true;
-    });
+    final result = await context
+        .read<DeleteAccountProvider>()
+        .deleteAccount(_passwordController.text);
 
-    try {
-      // Delete account using AuthService
-      await _authService.deleteAccount(password: _passwordController.text);
-
-      // Show success message
-      if (mounted) {
-        SnackBarHelper.success(context, 'Account deleted successfully');
-      }
-
-      // Navigate to sign in page or home (remove all previous routes)
-      if (mounted) {
-        RouteHelper.goSignIn(context);
-      }
-    } catch (e) {
-      // Show error message
-      if (mounted) {
-        SnackBarHelper.error(context, e.toString());
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
-    }
+    if (!mounted) return;
+    SnackBarHelper.result(context, result);
+    // Back to sign in (removes all previous routes)
+    if (result.isSuccess) RouteHelper.goSignIn(context);
   }
 
   void _cancel() {
-    if (!_isLoading) {
+    if (!context.read<DeleteAccountProvider>().isLoading) {
       RouteHelper.back(context);
     }
   }
@@ -88,6 +76,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<DeleteAccountProvider>().isLoading;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -95,7 +84,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: _isLoading ? null : () => RouteHelper.back(context),
+          onPressed: isLoading ? null : () => RouteHelper.back(context),
         ),
         title: const Text(
           'Delete Account',
@@ -225,13 +214,13 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
                     // Delete My Account button
                     CustomButton(
-                      label: _isLoading
+                      label: isLoading
                           ? 'Deleting Account...'
                           : 'Delete My Account',
                       onPressed: () =>
-                          _isLoading ? null : _performAccountDeletion(),
+                          isLoading ? null : _performAccountDeletion(),
                       backgroundColor: Colors.red,
-                      isEnabled: _isDeleteButtonEnabled && !_isLoading,
+                      isEnabled: _isDeleteButtonEnabled && !isLoading,
                     ),
 
                     const SizedBox(height: 16),
@@ -239,13 +228,12 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
                     // Cancel button
                     Center(
                       child: TextButton(
-                        onPressed: _isLoading ? null : _cancel,
+                        onPressed: isLoading ? null : _cancel,
                         child: Text(
                           'Cancel',
                           style: TextStyle(
-                            color: _isLoading
-                                ? Colors.grey[400]
-                                : Colors.grey[600],
+                            color:
+                                isLoading ? Colors.grey[400] : Colors.grey[600],
                             fontSize: 14,
                           ),
                         ),

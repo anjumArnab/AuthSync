@@ -1,150 +1,44 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import 'dart:async';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
-import '../data/auth_service.dart';
+import '../providers/email_verification_provider.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class EmailVerificationPage extends StatefulWidget {
+class EmailVerificationPage extends StatelessWidget {
   const EmailVerificationPage({super.key});
 
   @override
-  State<EmailVerificationPage> createState() => _EmailVerificationPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<EmailVerificationProvider>()..init(),
+      child: const _EmailVerificationPageView(),
+    );
+  }
 }
 
-class _EmailVerificationPageState extends State<EmailVerificationPage> {
-  final AuthService _authService = sl<AuthService>();
-
-  bool _isEmailVerified = false;
-  bool _isInitialCheckLoading = true;
-  bool _isResendAvailable = false;
-  bool _isCheckingVerification = false;
-  bool _isSendingEmail = false;
-  int _resendCountdown = 60;
-  Timer? _countdownTimer;
-  Timer? _verificationCheckTimer;
-  String? currentUserEmail;
+class _EmailVerificationPageView extends StatefulWidget {
+  const _EmailVerificationPageView();
 
   @override
-  void initState() {
-    super.initState();
-    currentUserEmail = _authService.getCurrentUserEmail();
-    _performInitialVerificationCheck();
+  State<_EmailVerificationPageView> createState() =>
+      _EmailVerificationPageState();
+}
+
+class _EmailVerificationPageState extends State<_EmailVerificationPageView> {
+  Future<void> _sendVerificationEmail() async {
+    final result =
+        await context.read<EmailVerificationProvider>().sendVerificationEmail();
+    if (result != null && mounted) SnackBarHelper.result(context, result);
   }
 
-  @override
-  void dispose() {
-    _countdownTimer?.cancel();
-    _verificationCheckTimer?.cancel();
-    super.dispose();
-  }
-
-  void _performInitialVerificationCheck() async {
-    try {
-      bool isVerified = await _authService.isEmailVerified();
-      if (mounted) {
-        setState(() {
-          _isEmailVerified = isVerified;
-          _isInitialCheckLoading = false;
-        });
-        if (!isVerified) {
-          _startCountdown();
-          _startVerificationCheck();
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isEmailVerified = false;
-          _isInitialCheckLoading = false;
-        });
-        _startCountdown();
-        _startVerificationCheck();
-      }
-    }
-  }
-
-  void _startCountdown() {
-    _countdownTimer?.cancel();
-    setState(() {
-      _isResendAvailable = false;
-      _resendCountdown = 60;
-    });
-
-    _countdownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
-      if (_resendCountdown > 0 && mounted) {
-        setState(() => _resendCountdown--);
-      } else if (mounted) {
-        setState(() => _isResendAvailable = true);
-        timer.cancel();
-      }
-    });
-  }
-
-  void _startVerificationCheck() {
-    _verificationCheckTimer =
-        Timer.periodic(const Duration(seconds: 3), (timer) async {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      try {
-        bool isVerified = await _authService.isEmailVerified();
-        if (isVerified && mounted) {
-          timer.cancel();
-          setState(() => _isEmailVerified = true);
-        }
-      } catch (e) {
-        debugPrint('Error checking verification status: $e');
-      }
-    });
-  }
-
-  void _sendVerificationEmail() async {
-    if (_isSendingEmail) return;
-    setState(() => _isSendingEmail = true);
-
-    try {
-      await _authService.sendEmailVerification();
-      if (mounted) {
-        setState(() => _isSendingEmail = false);
-        _startCountdown();
-        SnackBarHelper.success(
-            context, 'Verification email sent successfully!');
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isSendingEmail = false);
-        SnackBarHelper.error(context, e.toString());
-      }
-    }
-  }
-
-  void _checkVerificationManually() async {
-    if (_isCheckingVerification) return;
-    setState(() => _isCheckingVerification = true);
-
-    try {
-      bool isVerified = await _authService.isEmailVerified();
-      if (mounted) {
-        setState(() => _isCheckingVerification = false);
-        if (isVerified) {
-          setState(() => _isEmailVerified = true);
-        } else {
-          SnackBarHelper.warning(
-              context, 'Email not verified yet. Please check your inbox.');
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        setState(() => _isCheckingVerification = false);
-        SnackBarHelper.error(
-            context, 'Error checking verification: ${e.toString()}');
-      }
-    }
+  Future<void> _checkVerificationManually() async {
+    final result =
+        await context.read<EmailVerificationProvider>().checkManually();
+    if (result != null && mounted) SnackBarHelper.result(context, result);
   }
 
   @override
@@ -182,7 +76,8 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
   }
 
   Widget _buildContent() {
-    if (_isInitialCheckLoading) {
+    final v = context.watch<EmailVerificationProvider>();
+    if (v.isInitialCheckLoading) {
       return const Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
@@ -194,7 +89,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
       );
     }
 
-    final isVerified = _isEmailVerified;
+    final isVerified = v.isVerified;
     final iconData =
         isVerified ? Icons.check_circle_outline : Icons.email_outlined;
     final iconColor = isVerified ? Colors.green : Colors.green;
@@ -248,7 +143,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               ],
               Flexible(
                 child: Text(
-                  currentUserEmail ?? 'No email found',
+                  v.email ?? 'No email found',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontSize: 16,
@@ -268,35 +163,33 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
               backgroundColor: const Color(0xFF10B981))
         else ...[
           CustomButton(
-            label: _isSendingEmail ? 'Sending...' : 'Send Verification Email',
-            onPressed: _isResendAvailable && !_isSendingEmail
+            label: v.isSending ? 'Sending...' : 'Send Verification Email',
+            onPressed: v.isResendAvailable && !v.isSending
                 ? _sendVerificationEmail
                 : null,
             backgroundColor: const Color(0xFF6366F1),
-            isEnabled: _isResendAvailable && !_isSendingEmail,
-            isLoading: _isSendingEmail,
+            isEnabled: v.isResendAvailable && !v.isSending,
+            isLoading: v.isSending,
           ),
           const SizedBox(height: 16),
           CustomButton(
-            label: _isCheckingVerification
-                ? 'Checking...'
-                : 'I\'ve Verified My Email',
-            onPressed:
-                _isCheckingVerification ? null : _checkVerificationManually,
+            label: v.isChecking ? 'Checking...' : 'I\'ve Verified My Email',
+            onPressed: v.isChecking ? null : _checkVerificationManually,
             backgroundColor: const Color(0xFF10B981),
-            isLoading: _isCheckingVerification,
+            isLoading: v.isChecking,
           ),
           const SizedBox(height: 16),
           Text(
-            _isResendAvailable
+            v.isResendAvailable
                 ? 'Send verification email available'
-                : 'Send verification email available in ${_resendCountdown}s',
+                : 'Send verification email available in ${v.resendCountdown}s',
             style: TextStyle(
-              color:
-                  _isResendAvailable ? Colors.green.shade600 : Colors.grey[600],
+              color: v.isResendAvailable
+                  ? Colors.green.shade600
+                  : Colors.grey[600],
               fontSize: 14,
               fontWeight:
-                  _isResendAvailable ? FontWeight.w500 : FontWeight.normal,
+                  v.isResendAvailable ? FontWeight.w500 : FontWeight.normal,
             ),
           ),
         ],

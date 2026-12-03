@@ -1,5 +1,6 @@
-import '../data/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import '../providers/forgot_password_provider.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../shared/widgets/custom_button.dart';
@@ -7,20 +8,29 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/routing/route_helper.dart';
 
-class ForgotPasswordPage extends StatefulWidget {
+class ForgotPasswordPage extends StatelessWidget {
   const ForgotPasswordPage({super.key});
 
   @override
-  State<ForgotPasswordPage> createState() => _ForgotPasswordPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<ForgotPasswordProvider>(),
+      child: const _ForgotPasswordPageView(),
+    );
+  }
 }
 
-class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
+class _ForgotPasswordPageView extends StatefulWidget {
+  const _ForgotPasswordPageView();
+
+  @override
+  State<_ForgotPasswordPageView> createState() => _ForgotPasswordPageState();
+}
+
+class _ForgotPasswordPageState extends State<_ForgotPasswordPageView> {
   final TextEditingController _emailController = TextEditingController();
 
-  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
-
   bool _isEmailValid = false;
-  bool _isLoading = false;
 
   // Validation states for manual validation
   String? _emailError;
@@ -64,38 +74,21 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   Future<void> _sendPasswordResetEmail() async {
     if (!_validateCurrentForm() || !_isEmailValid) return;
 
-    setState(() {
-      _isLoading = true;
-    });
+    final result = await context
+        .read<ForgotPasswordProvider>()
+        .sendResetEmail(_emailController.text.trim());
 
-    try {
-      await _authService.sendPasswordResetEmail(
-        email: _emailController.text.trim(),
-      );
-
-      // Show a success snackbar instead of a dialog
-      if (mounted) {
-        _showResetLinkSentDialog();
-      }
-    } catch (e) {
-      // Show an error snackbar if sending fails
-      if (mounted) {
-        SnackBarHelper.error(
-          context,
-          'Failed to send reset email: $e',
-        );
-      }
-    } finally {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+    if (!mounted) return;
+    if (result.isSuccess) {
+      _showResetLinkSentDialog();
+    } else {
+      SnackBarHelper.result(context, result);
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final isLoading = context.watch<ForgotPasswordProvider>().isLoading;
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -166,10 +159,10 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
               // Send Reset Link Button
               GradientButton(
-                label: _isLoading ? 'Sending...' : 'Send Reset Link',
-                isEnabled: _isEmailValid && !_isLoading,
-                onTap: _isLoading ? null : _sendPasswordResetEmail,
-                child: _isLoading
+                label: isLoading ? 'Sending...' : 'Send Reset Link',
+                isEnabled: _isEmailValid && !isLoading,
+                onTap: isLoading ? null : _sendPasswordResetEmail,
+                child: isLoading
                     ? const SizedBox(
                         width: 20,
                         height: 20,
@@ -186,7 +179,7 @@ class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
 
               // Back to Sign In Link
               TextButton(
-                onPressed: _isLoading ? null : () => RouteHelper.back(context),
+                onPressed: isLoading ? null : () => RouteHelper.back(context),
                 child: const Text(
                   'Back to Sign In',
                   style: TextStyle(
