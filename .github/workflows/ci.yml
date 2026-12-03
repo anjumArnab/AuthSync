@@ -43,6 +43,12 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
+      # Runs before the Firebase config is restored: the generated
+      # firebase_options.dart is not in dart-format style and is not part of the
+      # repository, so only committed code is checked.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
       # lib/firebase_options.dart is git-ignored. Restore it from a secret.
       # Pull requests from forks get no secrets, so they use a placeholder and
       # the APK stage is skipped for them.
@@ -64,9 +70,6 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
-
-      - name: Check formatting
-        run: dart format --output=none --set-exit-if-changed lib test
 
       - name: Analyze
         run: flutter analyze

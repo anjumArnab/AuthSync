@@ -33,9 +33,9 @@ push to main / PR to main / manual run
 | --- | --- |
 | Checkout | Fetches the repository. |
 | Set up Flutter | Installs Flutter **3.41.9** (stable) with caching. See the version note below. |
+| Check formatting | `dart format --output=none --set-exit-if-changed lib test`. Fails if any file would be reformatted. It runs before the Firebase config is restored, so it checks only committed code (the generated `firebase_options.dart` is not in `dart format` style). |
 | Restore Firebase client config | Writes the `FIREBASE_OPTIONS_DART` secret to `lib/firebase_options.dart` (git-ignored, but imported by `lib/main.dart`, so `flutter analyze` needs it). Pull requests from forks have no secrets and use the placeholder in [.github/ci/firebase_options_stub.dart](.github/ci/firebase_options_stub.dart) instead. A non-fork run with the secret missing fails with a clear message. |
 | Install dependencies | `flutter pub get` |
-| Check formatting | `dart format --output=none --set-exit-if-changed lib test`. Fails if any file would be reformatted. |
 | Analyze | `flutter analyze`. Fails on any issue, including infos. |
 | Multi-account authentication tests | `flutter test` on the new multi-account suite plus the two existing test files for the same classes (listed in section 4). Fails if any test fails. |
 
