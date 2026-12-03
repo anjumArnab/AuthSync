@@ -27,7 +27,8 @@ class MultiAccountManager {
         _tokenService = tokenService,
         _auth = auth ?? FirebaseAuth.instance;
 
-  // Add current account to storage
+  // Add current account to storage, or refresh it (including its token) if it
+  // is already saved
   Future<void> addCurrentAccountToStorage({
     String? label,
   }) async {
@@ -44,6 +45,9 @@ class MultiAccountManager {
             'Failed to generate custom token: ${tokenResponse.message}');
       }
 
+      // A saved account keeps its label and creation date
+      final existing = await _storageService.getAccount(user.uid);
+
       // Create StoredAccount object
       final account = StoredAccount(
         uid: user.uid,
@@ -51,8 +55,8 @@ class MultiAccountManager {
         displayName: user.displayName,
         photoURL: user.photoURL,
         customToken: tokenResponse.customToken!,
-        label: label ?? _generateDefaultLabel(user.email),
-        createdAt: DateTime.now(),
+        label: label ?? existing?.label ?? _generateDefaultLabel(user.email),
+        createdAt: existing?.createdAt ?? DateTime.now(),
         lastUsedAt: DateTime.now(),
       );
 

@@ -24,6 +24,7 @@ class FakeAuthService extends Fake implements AuthService {
       AccountSwitchResponse(result: AccountSwitchResult.success);
   Object? loadError;
   UserCredential? signInResult;
+  Object? signInError;
   final removed = <String>[];
 
   @override
@@ -48,8 +49,10 @@ class FakeAuthService extends Fake implements AuthService {
     required String password,
     bool addToStorage = true,
     String? accountLabel,
-  }) async =>
-      signInResult;
+  }) async {
+    if (signInError != null) throw signInError!;
+    return signInResult;
+  }
 
   @override
   Future<void> removeStoredAccount(String uid) async {
@@ -136,6 +139,16 @@ void main() {
     await provider.load();
     final result = await provider.reauthenticate(account('a'), 'pw');
     expect(result.outcome, AccountsOutcome.error);
+    expect(provider.isSwitching, isFalse);
+  });
+
+  // AuthService throws Firebase errors as plain strings, not exceptions.
+  test('reauthenticate reports a wrong password', () async {
+    auth.signInError = 'Wrong password provided for that user.';
+    await provider.load();
+    final result = await provider.reauthenticate(account('a'), 'wrong');
+    expect(result.outcome, AccountsOutcome.error);
+    expect(result.message, contains('Wrong password'));
     expect(provider.isSwitching, isFalse);
   });
 
