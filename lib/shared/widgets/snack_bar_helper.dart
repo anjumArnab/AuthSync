@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/action_result.dart';
 
 class SnackBarHelper {
   static void show(
@@ -27,6 +28,18 @@ class SnackBarHelper {
   }
 
   // Success snackbar
+  /// Shows [result] with the snack bar style matching its status.
+  static void result(BuildContext context, ActionResult result) {
+    switch (result.status) {
+      case ActionStatus.success:
+        success(context, result.message);
+      case ActionStatus.warning:
+        warning(context, result.message);
+      case ActionStatus.error:
+        error(context, result.message);
+    }
+  }
+
   static void success(BuildContext context, String message) {
     show(
       context,

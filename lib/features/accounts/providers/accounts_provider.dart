@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import '../../../shared/providers/safe_notifier.dart';
 import '../../auth/data/auth_service.dart';
 import '../data/multi_account_manager.dart';
 import '../data/stored_account.dart';
@@ -16,7 +16,7 @@ class AccountsActionResult {
 
 /// Holds the saved-accounts list and selection, and runs switch / remove /
 /// re-authenticate actions. Dialogs and snack bars stay in the page.
-class AccountsProvider extends ChangeNotifier {
+class AccountsProvider extends SafeNotifier {
   final AuthService _authService;
 
   AccountsProvider(this._authService);
@@ -25,7 +25,6 @@ class AccountsProvider extends ChangeNotifier {
   int _selectedIndex = -1;
   bool _isLoading = true;
   bool _isSwitching = false;
-  bool _disposed = false;
 
   List<StoredAccount> get accounts => List.unmodifiable(_accounts);
   int get selectedIndex => _selectedIndex;
@@ -36,7 +35,7 @@ class AccountsProvider extends ChangeNotifier {
   /// Returns an error result if loading failed, otherwise null.
   Future<AccountsActionResult?> load() async {
     _isLoading = true;
-    _notify();
+    notify();
     try {
       final accounts = (await _authService.getAllStoredAccounts()).toList();
       final active = await _authService.getActiveStoredAccount();
@@ -56,14 +55,14 @@ class AccountsProvider extends ChangeNotifier {
       );
     } finally {
       _isLoading = false;
-      _notify();
+      notify();
     }
   }
 
   void select(int index) {
     if (index < 0 || index >= _accounts.length) return;
     _selectedIndex = index;
-    _notify();
+    notify();
   }
 
   /// Switches to the selected account. Returns [AccountsOutcome.needsPassword]
@@ -92,7 +91,7 @@ class AccountsProvider extends ChangeNotifier {
     }
 
     _isSwitching = true;
-    _notify();
+    notify();
     try {
       final response = await _authService.switchToAccount(account.uid);
 
@@ -134,7 +133,7 @@ class AccountsProvider extends ChangeNotifier {
       );
     } finally {
       _isSwitching = false;
-      _notify();
+      notify();
     }
   }
 
@@ -144,7 +143,7 @@ class AccountsProvider extends ChangeNotifier {
     String password,
   ) async {
     _isSwitching = true;
-    _notify();
+    notify();
     try {
       final credential = await _authService.signInWithEmail(
         email: account.email,
@@ -170,7 +169,7 @@ class AccountsProvider extends ChangeNotifier {
       );
     } finally {
       _isSwitching = false;
-      _notify();
+      notify();
     }
   }
 
@@ -188,15 +187,5 @@ class AccountsProvider extends ChangeNotifier {
         message: 'Failed to remove account: $e',
       );
     }
-  }
-
-  void _notify() {
-    if (!_disposed) notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _disposed = true;
-    super.dispose();
   }
 }
