@@ -1,20 +1,20 @@
 import 'package:flutter/material.dart';
-import '../firebase_options.dart';
+import 'firebase_options.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_fonts/google_fonts.dart';
-import '../views/homepage.dart';
-import '../views/profile_page.dart';
-import '../views/accounts_page.dart';
-import '../views/change_password_page.dart';
-import '../views/create_acc_page.dart';
-import '../views/delete_account_page.dart';
-import '../views/email_verification_page.dart';
-import '../views/forgot_password_page.dart';
-import '../views/phone_verification_code_page.dart';
-import '../views/phone_verification_page.dart';
-import '../views/signin_page.dart';
-import '../views/update_email_page.dart';
+import 'features/home/views/homepage.dart';
+import 'features/profile/views/profile_page.dart';
+import 'features/accounts/views/accounts_page.dart';
+import 'features/profile/views/change_password_page.dart';
+import 'features/auth/views/create_acc_page.dart';
+import 'features/profile/views/delete_account_page.dart';
+import 'features/auth/views/email_verification_page.dart';
+import 'features/auth/views/forgot_password_page.dart';
+import 'features/auth/views/phone_verification_code_page.dart';
+import 'features/auth/views/phone_verification_page.dart';
+import 'features/auth/views/sign_in_page.dart';
+import 'features/profile/views/update_email_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();

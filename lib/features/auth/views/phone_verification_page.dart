@@ -1,10 +1,10 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import '../widgets/snack_bar_helper.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
-import '../services/auth_service.dart';
+import '../data/auth_service.dart';
 
 class PhoneVerificationPage extends StatefulWidget {
   const PhoneVerificationPage({

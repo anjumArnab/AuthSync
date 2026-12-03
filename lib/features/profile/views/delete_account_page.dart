@@ -1,10 +1,10 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import '../widgets/snack_bar_helper.dart';
-import '../services/auth_service.dart';
-import '../widgets/custom_button.dart';
-import '../widgets/auth_field.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
+import '../../auth/data/auth_service.dart';
+import '../../../shared/widgets/custom_button.dart';
+import '../../auth/widgets/auth_field.dart';
 
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});

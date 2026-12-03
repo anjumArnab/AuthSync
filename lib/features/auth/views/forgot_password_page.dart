@@ -1,9 +1,9 @@
-import 'package:authsync/services/auth_service.dart';
+import '../data/auth_service.dart';
 import 'package:flutter/material.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
-import '../widgets/custom_button.dart';
-import '../widgets/snack_bar_helper.dart';
+import '../../../shared/widgets/custom_button.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});

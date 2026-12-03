@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import '../models/stored_account.dart';
+import 'stored_account.dart';
 
 class AccountStorageService {
   static const FlutterSecureStorage _storage = FlutterSecureStorage(

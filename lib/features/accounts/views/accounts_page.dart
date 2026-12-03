@@ -1,14 +1,14 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import '../models/stored_account.dart';
-import '../widgets/snack_bar_helper.dart';
-import '../widgets/custom_button.dart';
+import '../data/stored_account.dart';
+import '../../../shared/widgets/snack_bar_helper.dart';
+import '../../../shared/widgets/custom_button.dart';
 import '../widgets/account_card.dart';
-import '../services/auth_service.dart';
-import '../services/multi_account_manager.dart';
-import '../models/account_switching_response.dart';
-import '../widgets/auth_field.dart';
+import '../../auth/data/auth_service.dart';
+import '../data/multi_account_manager.dart';
+import '../data/account_switching_response.dart';
+import '../../auth/widgets/auth_field.dart';
 
 class AccountsPage extends StatefulWidget {
   const AccountsPage({super.key});

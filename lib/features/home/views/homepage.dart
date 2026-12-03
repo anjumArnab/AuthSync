@@ -1,7 +1,7 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
-import '../widgets/gradient_button.dart';
+import '../../auth/widgets/gradient_button.dart';
 
 class Homepage extends StatefulWidget {
   const Homepage({super.key});
