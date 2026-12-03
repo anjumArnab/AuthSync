@@ -43,9 +43,14 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
-      # Runs before the Firebase config is restored: the generated
-      # firebase_options.dart is not in dart-format style and is not part of the
-      # repository, so only committed code is checked.
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Needs pub get first: without the package config the formatter cannot
+      # read analysis_options.yaml or the project's language version, and would
+      # use a different style. Runs before the Firebase config is restored: the
+      # generated firebase_options.dart is not in dart-format style and is not
+      # part of the repository, so only committed code is checked.
       - name: Check formatting
         run: dart format --output=none --set-exit-if-changed lib test
 
@@ -67,9 +72,6 @@ jobs:
             echo "::error::The FIREBASE_OPTIONS_DART repository secret is not set. See CI_CD_SETUP.md."
             exit 1
           fi
-
-      - name: Install dependencies
-        run: flutter pub get
 
       - name: Analyze
         run: flutter analyze
