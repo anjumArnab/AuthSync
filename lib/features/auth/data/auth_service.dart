@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_facebook_auth/flutter_facebook_auth.dart';
 import '../../accounts/data/multi_account_manager.dart';
@@ -51,7 +52,7 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          print('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
 
@@ -97,7 +98,7 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          print('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
       return result;
@@ -142,7 +143,7 @@ class AuthService {
           }
         } catch (e) {
           // Don't fail the sign-in if storage fails
-          print('Warning: Failed to add account to storage: ${e.toString()}');
+          debugPrint('Warning: Failed to add account to storage: ${e.toString()}');
         }
       }
       return result;
@@ -176,7 +177,7 @@ class AuthService {
                 label: accountLabel ?? phoneNumber,
               );
             } catch (e) {
-              print(
+              debugPrint(
                   'Warning: Failed to add phone account to storage: ${e.toString()}');
             }
           }
@@ -212,7 +213,7 @@ class AuthService {
             label: accountLabel ?? result.user!.phoneNumber,
           );
         } catch (e) {
-          print(
+          debugPrint(
               'Warning: Failed to add phone account to storage: ${e.toString()}');
         }
       }
@@ -251,7 +252,7 @@ class AuthService {
             label: accountLabel,
           );
         } catch (e) {
-          print(
+          debugPrint(
               'Warning: Failed to add new account to storage: ${e.toString()}');
         }
       }
@@ -345,7 +346,7 @@ class AuthService {
       try {
         await _multiAccountManager.removeAccount(uid);
       } catch (e) {
-        print(
+        debugPrint(
             'Warning: Failed to remove account from storage: ${e.toString()}');
       }
 

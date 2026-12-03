@@ -1,248 +1,103 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../data/stored_account.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../widgets/account_card.dart';
 import '../../auth/data/auth_service.dart';
-import '../data/multi_account_manager.dart';
-import '../data/account_switching_response.dart';
+import '../providers/accounts_provider.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
 
-class AccountsPage extends StatefulWidget {
+class AccountsPage extends StatelessWidget {
   const AccountsPage({super.key});
 
   @override
-  State<AccountsPage> createState() => _AccountsPageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<AccountsProvider>(),
+      child: const _AccountsView(),
+    );
+  }
 }
 
-class _AccountsPageState extends State<AccountsPage> {
-  final AuthService _authService = sl<AuthService>();
-  int _selectedAccountIndex = -1;
-  List<StoredAccount> _accounts = [];
-  bool _isLoading = true;
-  bool _isSwitching = false;
-  bool _isPasswordVisible = false;
+class _AccountsView extends StatefulWidget {
+  const _AccountsView();
 
+  @override
+  State<_AccountsView> createState() => _AccountsViewState();
+}
+
+class _AccountsViewState extends State<_AccountsView> {
   @override
   void initState() {
     super.initState();
-    _loadAccounts();
+    // Load once the provider is available in the tree.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load(context));
   }
 
-  Future<void> _loadAccounts() async {
-    try {
-      setState(() {
-        _isLoading = true;
-      });
+  Future<void> _load(BuildContext context) async {
+    final error = await context.read<AccountsProvider>().load();
+    if (error != null && context.mounted) _show(context, error);
+  }
 
-      // Get all stored accounts
-      final accounts = await _authService.getAllStoredAccounts();
-      final activeAccount = await _authService.getActiveStoredAccount();
-
-      // Ensure list is valid
-      final validAccounts = accounts.toList();
-
-      if (!mounted) return;
-
-      setState(() {
-        _accounts = validAccounts;
-        _isLoading = false;
-
-        // Set selected index to active account
-        if (activeAccount != null && validAccounts.isNotEmpty) {
-          _selectedAccountIndex = validAccounts.indexWhere(
-            (account) => account.uid == activeAccount.uid,
-          );
-          // Only set to 0 if accounts list is not empty and no active account found
-          if (_selectedAccountIndex == -1) {
-            _selectedAccountIndex = 0;
-          }
-        } else {
-          // If no active account or accounts list is empty
-          _selectedAccountIndex = validAccounts.isNotEmpty ? 0 : -1;
-        }
-      });
-
-      print(
-          'DEBUG: Loaded ${validAccounts.length} accounts, selected index: $_selectedAccountIndex');
-    } catch (e) {
-      print('DEBUG: Error loading accounts: $e');
-
-      if (!mounted) return;
-
-      setState(() {
-        _accounts = []; // Ensure accounts list is empty on error
-        _isLoading = false;
-        _selectedAccountIndex = -1;
-      });
-      _showErrorSnackBar('Failed to load accounts: ${e.toString()}');
+  void _show(BuildContext context, AccountsActionResult result) {
+    final message = result.message;
+    if (message == null || !context.mounted) return;
+    switch (result.outcome) {
+      case AccountsOutcome.success:
+      case AccountsOutcome.info:
+        SnackBarHelper.success(context, message);
+      case AccountsOutcome.error:
+        SnackBarHelper.error(context, message);
+      case AccountsOutcome.needsPassword:
+        break;
     }
   }
 
-  void _selectAccount(int index) {
-    if (index >= 0 && index < _accounts.length) {
-      setState(() {
-        _selectedAccountIndex = index;
-      });
-    }
-  }
-
-  Future<void> _navigateToSignIn() async {
+  Future<void> _navigateToSignIn(BuildContext context) async {
+    final provider = context.read<AccountsProvider>();
     final result = await Navigator.pushNamed(context, '/sign-in');
 
     // If a new account was added, reload the accounts list
-    if (result == true) {
-      await _loadAccounts();
+    if (result == true) await provider.load();
+  }
+
+  Future<void> _switchAccount(BuildContext context) async {
+    final provider = context.read<AccountsProvider>();
+    var result = await provider.switchSelected();
+
+    if (result.outcome == AccountsOutcome.needsPassword) {
+      // Token expired: ask for the password to re-authenticate.
+      if (!context.mounted) return;
+      final password = await _showPasswordDialog(context, result.account!);
+      if (password == null) return; // User cancelled
+      result = await provider.reauthenticate(result.account!, password);
+    }
+
+    if (!context.mounted) return;
+    _show(context, result);
+    if (result.outcome == AccountsOutcome.success) {
+      Navigator.of(context).pop(true);
     }
   }
 
-  Future<void> _switchAccount() async {
-    if (_accounts.isEmpty) {
-      _showErrorSnackBar('No accounts available');
-      return;
-    }
-
-    if (_selectedAccountIndex < 0 ||
-        _selectedAccountIndex >= _accounts.length) {
-      _showErrorSnackBar('Please select a valid account');
-      return;
-    }
-
-    final selectedAccount = _accounts[_selectedAccountIndex];
-
-    // Check if it's already the current user
-    if (_authService.currentUser?.uid == selectedAccount.uid) {
-      _showSuccessSnackBar('You are already signed in to this account');
-      return;
-    }
-
-    setState(() {
-      _isSwitching = true;
-    });
-
-    try {
-      // First attempt: Try switching with existing token
-      final switchResponse = await _authService.switchToAccount(
-        selectedAccount.uid,
-      );
-
-      if (!mounted) return;
-
-      // Token was valid
-      if (switchResponse.result == AccountSwitchResult.success) {
-        setState(() {
-          _isSwitching = false;
-        });
-        _showSuccessSnackBar('Switched to ${selectedAccount.label}');
-        await _loadAccounts();
-        if (mounted) {
-          Navigator.of(context).pop(true);
-        }
-        return;
-      }
-
-      // If token is expeired ask for password to re-authenticate
-      if (switchResponse.result == AccountSwitchResult.tokenExpired ||
-          switchResponse.result == AccountSwitchResult.tokenInvalid) {
-        // Show password dialog
-        final password = await _showPasswordDialog(selectedAccount);
-
-        if (password == null) {
-          // User cancelled
-          setState(() {
-            _isSwitching = false;
-          });
-          return;
-        }
-
-        // Re-authenticate with password
-        try {
-          final userCredential = await _authService.signInWithEmail(
-            email: selectedAccount.email,
-            password: password,
-            addToStorage: true,
-            accountLabel: selectedAccount.label,
-          );
-
-          if (userCredential != null && mounted) {
-            setState(() {
-              _isSwitching = false;
-            });
-            _showSuccessSnackBar('Switched to ${selectedAccount.label}');
-            await _loadAccounts();
-            if (mounted) {
-              Navigator.of(context).pop(true);
-            }
-          }
-        } on Exception catch (e) {
-          if (!mounted) return;
-          setState(() {
-            _isSwitching = false;
-          });
-          _showErrorSnackBar('Authentication failed: ${e.toString()}');
-        }
-        return;
-      }
-
-      setState(() {
-        _isSwitching = false;
-      });
-      _handleSwitchError(switchResponse);
-    } catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _isSwitching = false;
-      });
-      _showErrorSnackBar('Failed to switch account: ${e.toString()}');
-    }
+  Future<void> _removeAccount(
+      BuildContext context, StoredAccount account) async {
+    final provider = context.read<AccountsProvider>();
+    final confirmed = await _showRemoveConfirmationDialog(context, account);
+    if (!confirmed || !context.mounted) return;
+    final result = await provider.remove(account);
+    if (context.mounted) _show(context, result);
   }
 
-  void _handleSwitchError(AccountSwitchResponse response) {
-    String message = response.message ?? 'Unknown error occurred';
-
-    switch (response.result) {
-      case AccountSwitchResult.tokenExpired:
-      case AccountSwitchResult.tokenInvalid:
-        message =
-            'Account credentials have expired. The account has been removed. Please add it again.';
-        // Reload accounts to reflect the removal
-        _loadAccounts();
-        break;
-      case AccountSwitchResult.networkError:
-        message =
-            'Network error. Please check your internet connection and try again.';
-        break;
-      case AccountSwitchResult.userNotFound:
-        message = 'Account not found. It may have been deleted.';
-        _loadAccounts();
-        break;
-      default:
-        break;
-    }
-
-    _showErrorSnackBar(message);
-  }
-
-  Future<void> _removeAccount(StoredAccount account) async {
-    final confirmed = await _showRemoveConfirmationDialog(account);
-    if (!confirmed) return;
-
-    try {
-      await _authService.removeStoredAccount(account.uid);
-      _showSuccessSnackBar('Account removed successfully');
-      await _loadAccounts();
-    } catch (e) {
-      _showErrorSnackBar('Failed to remove account: ${e.toString()}');
-    }
-  }
-
-  Future<bool> _showRemoveConfirmationDialog(StoredAccount account) async {
+  Future<bool> _showRemoveConfirmationDialog(
+      BuildContext context, StoredAccount account) async {
     return await showDialog<bool>(
           context: context,
-          builder: (BuildContext context) {
+          builder: (BuildContext dialogContext) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -273,11 +128,11 @@ class _AccountsPageState extends State<AccountsPage> {
               ),
               actions: [
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(false),
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
                   child: const Text('Cancel'),
                 ),
                 TextButton(
-                  onPressed: () => Navigator.of(context).pop(true),
+                  onPressed: () => Navigator.of(dialogContext).pop(true),
                   style: TextButton.styleFrom(
                     foregroundColor: Colors.red,
                   ),
@@ -290,15 +145,17 @@ class _AccountsPageState extends State<AccountsPage> {
         false;
   }
 
-  Future<String?> _showPasswordDialog(StoredAccount account) async {
+  Future<String?> _showPasswordDialog(
+      BuildContext context, StoredAccount account) async {
     final TextEditingController passwordController = TextEditingController();
+    var isPasswordVisible = false;
 
     return await showDialog<String>(
       context: context,
       barrierDismissible: false,
       builder: (BuildContext dialogContext) {
         return StatefulBuilder(
-          builder: (context, setDialogState) {
+          builder: (_, setDialogState) {
             return AlertDialog(
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(16),
@@ -326,7 +183,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   const SizedBox(height: 20),
                   AuthField(
                     controller: passwordController,
-                    obscureText: !_isPasswordVisible,
+                    obscureText: !isPasswordVisible,
                     hintText: '••••••••',
                     validator: (value) {
                       if (value == null || value.isEmpty) {
@@ -336,14 +193,14 @@ class _AccountsPageState extends State<AccountsPage> {
                     },
                     suffixIcon: IconButton(
                       icon: Icon(
-                        _isPasswordVisible
+                        isPasswordVisible
                             ? Icons.visibility
                             : Icons.visibility_off,
                         color: Colors.grey,
                       ),
                       onPressed: () {
-                        setState(() {
-                          _isPasswordVisible = !_isPasswordVisible;
+                        setDialogState(() {
+                          isPasswordVisible = !isPasswordVisible;
                         });
                       },
                     ),
@@ -379,20 +236,9 @@ class _AccountsPageState extends State<AccountsPage> {
     );
   }
 
-  void _showSuccessSnackBar(String message) {
-    if (mounted) {
-      SnackBarHelper.success(context, message);
-    }
-  }
-
-  void _showErrorSnackBar(String message) {
-    if (mounted) {
-      SnackBarHelper.error(context, message);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
+    final accounts = context.watch<AccountsProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5FF),
       appBar: AppBar(
@@ -413,11 +259,11 @@ class _AccountsPageState extends State<AccountsPage> {
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh, color: Colors.black),
-            onPressed: _isLoading ? null : _loadAccounts,
+            onPressed: accounts.isLoading ? null : () => _load(context),
           ),
         ],
       ),
-      body: _isLoading
+      body: accounts.isLoading
           ? const Center(
               child: CircularProgressIndicator(
                 color: Color(0xFF6B73FF),
@@ -429,21 +275,22 @@ class _AccountsPageState extends State<AccountsPage> {
                 children: [
                   // Account List
                   Expanded(
-                    child: _accounts.isEmpty
+                    child: accounts.accounts.isEmpty
                         ? _buildEmptyState()
                         : ListView.separated(
-                            itemCount: _accounts.length,
+                            itemCount: accounts.accounts.length,
                             separatorBuilder: (context, index) =>
                                 const SizedBox(height: 16),
                             itemBuilder: (context, index) {
-                              final account = _accounts[index];
+                              final account = accounts.accounts[index];
                               return AccountCard(
                                 account: account,
                                 index: index,
-                                isSelected: index == _selectedAccountIndex,
-                                authService: _authService,
-                                onTap: () => _selectAccount(index),
-                                onRemove: () => _removeAccount(account),
+                                isSelected: index == accounts.selectedIndex,
+                                authService: sl<AuthService>(),
+                                onTap: () => accounts.select(index),
+                                onRemove: () =>
+                                    _removeAccount(context, account),
                               );
                             },
                           ),
@@ -453,7 +300,7 @@ class _AccountsPageState extends State<AccountsPage> {
 
                   // Add Another Account Button
                   GestureDetector(
-                    onTap: _navigateToSignIn,
+                    onTap: () => _navigateToSignIn(context),
                     child: Container(
                       width: double.infinity,
                       padding: const EdgeInsets.symmetric(vertical: 18),
@@ -498,12 +345,14 @@ class _AccountsPageState extends State<AccountsPage> {
 
                   // Switch Account Button
                   CustomButton(
-                      label: _isSwitching ? 'Switching...' : 'Switch Account',
-                      onPressed: _accounts.isEmpty ||
-                              _isSwitching ||
-                              _selectedAccountIndex < 0
+                      label: accounts.isSwitching
+                          ? 'Switching...'
+                          : 'Switch Account',
+                      onPressed: accounts.accounts.isEmpty ||
+                              accounts.isSwitching ||
+                              accounts.selectedIndex < 0
                           ? null
-                          : () => _switchAccount()),
+                          : () => _switchAccount(context)),
 
                   const SizedBox(height: 20),
                 ],

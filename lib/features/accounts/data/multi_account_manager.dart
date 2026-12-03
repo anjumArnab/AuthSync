@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'account_storage_service.dart';
 import '../../token/data/custom_token_service.dart';
@@ -37,8 +38,7 @@ class MultiAccountManager {
       }
 
       // Generate custom token for this user
-      final tokenResponse =
-          await _tokenService.generateCustomToken(user.uid);
+      final tokenResponse = await _tokenService.generateCustomToken(user.uid);
       if (!tokenResponse.success || tokenResponse.customToken == null) {
         throw Exception(
             'Failed to generate custom token: ${tokenResponse.message}');
@@ -223,7 +223,7 @@ class MultiAccountManager {
 
       await _storageService.storeAccount(updatedAccount);
     } catch (e) {
-      print('Error syncing user data: ${e.toString()}');
+      debugPrint('Error syncing user data: ${e.toString()}');
     }
   }
 
@@ -314,7 +314,7 @@ class MultiAccountManager {
         }
       }
     } catch (e) {
-      print('Error refreshing account tokens: ${e.toString()}');
+      debugPrint('Error refreshing account tokens: ${e.toString()}');
     }
   }
 

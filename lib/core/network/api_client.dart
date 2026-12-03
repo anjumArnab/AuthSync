@@ -52,7 +52,8 @@ class ApiClient {
     );
   }
 
-  Map<String, String> _headers(String? bearerToken, Map<String, String>? extra) {
+  Map<String, String> _headers(
+      String? bearerToken, Map<String, String>? extra) {
     return {
       ...defaultHeaders,
       if (bearerToken != null) 'Authorization': 'Bearer $bearerToken',

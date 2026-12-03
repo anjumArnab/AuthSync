@@ -1,104 +1,42 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
-import '../../auth/data/auth_service.dart';
 import '../../../core/di/service_locator.dart';
+import '../providers/profile_provider.dart';
 
-class ProfilePage extends StatefulWidget {
+class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
 
   @override
-  State<ProfilePage> createState() => _ProfilePageState();
+  Widget build(BuildContext context) {
+    return ChangeNotifierProvider(
+      create: (_) => sl<ProfileProvider>()..load(),
+      child: const _ProfileView(),
+    );
+  }
 }
 
-class _ProfilePageState extends State<ProfilePage> {
-  final AuthService _authService = sl<AuthService>();
+class _ProfileView extends StatelessWidget {
+  const _ProfileView();
 
-  // State variables for user data
-  String _userName = "";
-  String _userEmail = "";
-  String _userInitials = "US";
-  bool _isLoading = true;
-
-  @override
-  void initState() {
-    super.initState();
-    _loadUserData();
-  }
-
-  Future<void> _loadUserData() async {
-    setState(() {
-      _isLoading = true;
-    });
-
-    try {
-      final email = _authService.getCurrentUserEmail();
-      final displayName = _authService.getCurrentUserDisplayName();
-
-      setState(() {
-        _userEmail = email ?? "";
-        _userName = _getUserNameFromEmail(email, displayName);
-        _userInitials = _getUserInitialsFromEmail(email);
-        _isLoading = false;
-      });
-    } catch (e) {
-      print('Error loading user data: $e');
-      setState(() {
-        _userName = "User";
-        _userEmail = "";
-        _userInitials = "US";
-        _isLoading = false;
-      });
-    }
-  }
-
-  String _getUserNameFromEmail(String? email, String? displayName) {
-    // If display name is available, use it
-    if (displayName != null && displayName.isNotEmpty) {
-      return displayName;
-    }
-
-    // Otherwise, process the email
-    if (email != null && email.contains('@')) {
-      // Get the part before @ and capitalize first letter of each word
-      final localPart = email.split('@')[0];
-      // Replace dots, underscores, dashes with spaces and capitalize
-      return localPart
-          .replaceAll(RegExp(r'[._-]'), ' ')
-          .split(' ')
-          .map((word) => word.isNotEmpty
-              ? word[0].toUpperCase() + word.substring(1).toLowerCase()
-              : '')
-          .join(' ');
-    }
-    return "User";
-  }
-
-  String _getUserInitialsFromEmail(String? email) {
-    if (email != null && email.length >= 2) {
-      return email.substring(0, 2).toUpperCase();
-    }
-    return "US"; // Default initials
-  }
-
-  void _showSignOutDialog() {
+  void _showSignOutDialog(BuildContext context) {
     showDialog(
       context: context,
-      builder: (BuildContext context) {
+      builder: (BuildContext dialogContext) {
         return AlertDialog(
           title: const Text('Sign Out'),
           content: const Text('Are you sure you want to sign out?'),
           actions: [
             TextButton(
-              onPressed: () => Navigator.of(context).pop(),
+              onPressed: () => Navigator.of(dialogContext).pop(),
               child: const Text('Cancel'),
             ),
             TextButton(
               onPressed: () {
-                Navigator.of(context).pop();
-
-                _signOut();
+                Navigator.of(dialogContext).pop();
+                _signOut(context);
               },
               child: const Text(
                 'Sign Out',
@@ -111,10 +49,10 @@ class _ProfilePageState extends State<ProfilePage> {
     );
   }
 
-  void _signOut() async {
+  Future<void> _signOut(BuildContext context) async {
     try {
-      await _authService.signOut();
-      if (mounted) {
+      await context.read<ProfileProvider>().signOut();
+      if (context.mounted) {
         SnackBarHelper.success(context, 'Signed out successfully');
         Navigator.pushNamedAndRemoveUntil(
           context,
@@ -123,48 +61,47 @@ class _ProfilePageState extends State<ProfilePage> {
         );
       }
     } catch (e) {
-      if (mounted) {
+      if (context.mounted) {
         SnackBarHelper.error(context, 'Sign out failed: ${e.toString()}');
       }
     }
   }
 
-  void _navigateToUpdateEmail() async {
-    final result = Navigator.pushNamed(context, '/update-email');
+  Future<void> _navigateToUpdateEmail(BuildContext context) async {
+    final profile = context.read<ProfileProvider>();
+    final result = await Navigator.pushNamed(context, '/update-email');
 
     // Refresh user data if email was updated
-    if (result == true) {
-      _loadUserData();
-    }
+    if (result == true) profile.load();
   }
 
-  void _navigateToChangePassword() {
+  void _navigateToChangePassword(BuildContext context) {
     Navigator.pushNamed(context, '/change-password');
   }
 
-  void _navigateToEmailVerification() {
+  void _navigateToEmailVerification(BuildContext context) {
     Navigator.pushNamed(context, '/verify-email');
   }
 
-  void _navigateToMultipleAccounts() async {
+  Future<void> _navigateToMultipleAccounts(BuildContext context) async {
+    final profile = context.read<ProfileProvider>();
     final result = await Navigator.pushNamed(context, '/account');
 
     // If account was switched, refresh the profile page
-    if (result == true) {
-      _loadUserData();
-    }
+    if (result == true) profile.load();
   }
 
-  void _navigateToDeleteAccount() {
+  void _navigateToDeleteAccount(BuildContext context) {
     Navigator.pushNamed(context, '/delete-account');
   }
 
   @override
   Widget build(BuildContext context) {
+    final profile = context.watch<ProfileProvider>();
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5FF),
       body: SafeArea(
-        child: _isLoading
+        child: profile.isLoading
             ? const Center(
                 child: CircularProgressIndicator(
                   color: Color(0xFF6B73FF),
@@ -210,7 +147,7 @@ class _ProfilePageState extends State<ProfilePage> {
                           ),
                           child: Center(
                             child: Text(
-                              _userInitials,
+                              profile.initials,
                               style: const TextStyle(
                                 fontSize: 32,
                                 fontWeight: FontWeight.bold,
@@ -224,7 +161,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                         // User Name
                         Text(
-                          _userName,
+                          profile.name,
                           style: const TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -236,7 +173,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                         // User Email
                         Text(
-                          _userEmail,
+                          profile.email,
                           style: const TextStyle(
                             fontSize: 16,
                             color: Colors.grey,
@@ -265,31 +202,33 @@ class _ProfilePageState extends State<ProfilePage> {
                               _buildMenuItem(
                                 icon: Icons.email_outlined,
                                 title: 'Update Email',
-                                onTap: _navigateToUpdateEmail,
+                                onTap: () => _navigateToUpdateEmail(context),
                               ),
                               _buildDivider(),
                               _buildMenuItem(
                                 icon: Icons.lock_outline,
                                 title: 'Change Password',
-                                onTap: _navigateToChangePassword,
+                                onTap: () => _navigateToChangePassword(context),
                               ),
                               _buildDivider(),
                               _buildMenuItem(
                                 icon: Icons.verified_user_outlined,
                                 title: 'Email Verification',
-                                onTap: _navigateToEmailVerification,
+                                onTap: () =>
+                                    _navigateToEmailVerification(context),
                               ),
                               _buildDivider(),
                               _buildMenuItem(
                                 icon: Icons.people_outline,
                                 title: 'Multiple Accounts',
-                                onTap: _navigateToMultipleAccounts,
+                                onTap: () =>
+                                    _navigateToMultipleAccounts(context),
                               ),
                               _buildDivider(),
                               _buildMenuItem(
                                 icon: Icons.delete_outline,
                                 title: 'Delete Account',
-                                onTap: _navigateToDeleteAccount,
+                                onTap: () => _navigateToDeleteAccount(context),
                                 isDestructive: true,
                               ),
                             ],
@@ -303,7 +242,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
                         // Sign Out Button
                         GestureDetector(
-                          onTap: _showSignOutDialog,
+                          onTap: () => _showSignOutDialog(context),
                           child: Container(
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             child: const Text(
