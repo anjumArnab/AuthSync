@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../data/auth_service.dart';
+import '../../../core/di/service_locator.dart';
 
 class PhoneVerificationCodePage extends StatefulWidget {
   final String verificationId;
@@ -23,7 +24,7 @@ class PhoneVerificationCodePage extends StatefulWidget {
 }
 
 class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
-  final _authService = AuthService();
+  final _authService = sl<AuthService>();
 
   final List<TextEditingController> _controllers =
       List.generate(6, (index) => TextEditingController());

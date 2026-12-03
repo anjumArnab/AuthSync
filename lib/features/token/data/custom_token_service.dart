@@ -7,10 +7,15 @@ import 'custom_token_response.dart';
 import 'user_profile_response.dart';
 
 class CustomTokenService {
-  static final ApiClient _api = ApiClient(baseUrl: ApiConstants.baseUrl);
+  final ApiClient _api;
+  final FirebaseAuth _auth;
+
+  CustomTokenService({ApiClient? apiClient, FirebaseAuth? auth})
+      : _api = apiClient ?? ApiClient(baseUrl: ApiConstants.baseUrl),
+        _auth = auth ?? FirebaseAuth.instance;
 
   // Generate custom token for a user
-  static Future<CustomTokenResponse> generateCustomToken(String uid) async {
+  Future<CustomTokenResponse> generateCustomToken(String uid) async {
     try {
       final idToken = await _freshIdToken();
       if (idToken == null) {
@@ -43,7 +48,7 @@ class CustomTokenService {
   }
 
   // Get user profile from server
-  static Future<UserProfileResponse> getUserProfile(String uid) async {
+  Future<UserProfileResponse> getUserProfile(String uid) async {
     try {
       final idToken = await _freshIdToken();
       if (idToken == null) {
@@ -75,7 +80,7 @@ class CustomTokenService {
   }
 
   // Check server health
-  static Future<bool> checkServerHealth() async {
+  Future<bool> checkServerHealth() async {
     try {
       await _api.get(ApiConstants.healthPath);
       return true;
@@ -84,12 +89,12 @@ class CustomTokenService {
     }
   }
 
-  static Future<String?> _freshIdToken() async {
-    final user = FirebaseAuth.instance.currentUser;
+  Future<String?> _freshIdToken() async {
+    final user = _auth.currentUser;
     return user?.getIdToken(true);
   }
 
-  static String _errorLabel(ApiException e) => switch (e.type) {
+  String _errorLabel(ApiException e) => switch (e.type) {
         ApiErrorType.timeout || ApiErrorType.noConnection => 'NetworkError',
         ApiErrorType.unauthorized => 'Unauthorized',
         ApiErrorType.forbidden => 'Forbidden',

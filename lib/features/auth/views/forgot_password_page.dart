@@ -4,6 +4,7 @@ import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
+import '../../../core/di/service_locator.dart';
 
 class ForgotPasswordPage extends StatefulWidget {
   const ForgotPasswordPage({super.key});
@@ -15,7 +16,7 @@ class ForgotPasswordPage extends StatefulWidget {
 class _ForgotPasswordPageState extends State<ForgotPasswordPage> {
   final TextEditingController _emailController = TextEditingController();
 
-  final AuthService _authService = AuthService(); // Initialize AuthService
+  final AuthService _authService = sl<AuthService>(); // Initialize AuthService
 
   bool _isEmailValid = false;
   bool _isLoading = false;

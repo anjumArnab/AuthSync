@@ -14,8 +14,17 @@ enum AccountSwitchResult {
 }
 
 class MultiAccountManager {
-  final AccountStorageService _storageService = AccountStorageService();
-  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final AccountStorageService _storageService;
+  final CustomTokenService _tokenService;
+  final FirebaseAuth _auth;
+
+  MultiAccountManager({
+    required AccountStorageService storageService,
+    required CustomTokenService tokenService,
+    FirebaseAuth? auth,
+  })  : _storageService = storageService,
+        _tokenService = tokenService,
+        _auth = auth ?? FirebaseAuth.instance;
 
   // Add current account to storage
   Future<void> addCurrentAccountToStorage({
@@ -29,7 +38,7 @@ class MultiAccountManager {
 
       // Generate custom token for this user
       final tokenResponse =
-          await CustomTokenService.generateCustomToken(user.uid);
+          await _tokenService.generateCustomToken(user.uid);
       if (!tokenResponse.success || tokenResponse.customToken == null) {
         throw Exception(
             'Failed to generate custom token: ${tokenResponse.message}');
@@ -145,7 +154,7 @@ class MultiAccountManager {
       }
 
       // Generate new custom token
-      final tokenResponse = await CustomTokenService.generateCustomToken(uid);
+      final tokenResponse = await _tokenService.generateCustomToken(uid);
       if (!tokenResponse.success || tokenResponse.customToken == null) {
         return AccountSwitchResponse(
           result: AccountSwitchResult.networkError,

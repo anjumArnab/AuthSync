@@ -3,11 +3,15 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'stored_account.dart';
 
 class AccountStorageService {
-  static const FlutterSecureStorage _storage = FlutterSecureStorage(
-    aOptions: AndroidOptions(
-      encryptedSharedPreferences: true,
-    ),
-  );
+  final FlutterSecureStorage _storage;
+
+  AccountStorageService({FlutterSecureStorage? storage})
+      : _storage = storage ??
+            const FlutterSecureStorage(
+              aOptions: AndroidOptions(
+                encryptedSharedPreferences: true,
+              ),
+            );
 
   static const String _accountsKey = 'stored_accounts';
   static const String _activeAccountKey = 'active_account_uid';
