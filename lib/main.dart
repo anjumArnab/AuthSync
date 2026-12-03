@@ -2,7 +2,9 @@ import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
 import 'core/di/service_locator.dart';
+import 'features/auth/providers/auth_provider.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -18,13 +20,19 @@ class AuthSync extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp.router(
-      debugShowCheckedModeBanner: false,
-      title: 'AuthSync',
-      theme: ThemeData(
-        textTheme: GoogleFonts.poppinsTextTheme(),
+    return MultiProvider(
+      providers: [
+        // App-wide auth state; screen-specific providers are created per screen.
+        ChangeNotifierProvider<AuthProvider>.value(value: sl<AuthProvider>()),
+      ],
+      child: MaterialApp.router(
+        debugShowCheckedModeBanner: false,
+        title: 'AuthSync',
+        theme: ThemeData(
+          textTheme: GoogleFonts.poppinsTextTheme(),
+        ),
+        routerConfig: sl<GoRouter>(),
       ),
-      routerConfig: sl<GoRouter>(),
     );
   }
 }
