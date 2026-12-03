@@ -3,7 +3,7 @@
 Every push to `main`, every pull request targeting `main`, and every manual
 run starts the workflow in [.github/workflows/ci.yml](.github/workflows/ci.yml).
 It checks the Flutter app (format, analysis, multi-account tests), builds an
-Android debug APK, and installs and tests the Node.js backend.
+Android release APK, and installs and tests the Node.js backend.
 
 Nothing is deployed. The backend is never published and no release is created.
 
@@ -13,8 +13,8 @@ Nothing is deployed. The backend is never published and no release is created.
 push to main / PR to main / manual run
         |
         +--> flutter-ci ------------> android-build
-        |    format, analyze,         debug APK uploaded as
-        |    multi-account tests      "authsync-debug-apk"
+        |    format, analyze,         release APK uploaded as
+        |    multi-account tests      "authsync-release-apk"
         |
         +--> backend-ci
              npm ci, npm test
@@ -39,7 +39,7 @@ push to main / PR to main / manual run
 | Analyze | `flutter analyze`. Fails on any issue, including infos. |
 | Multi-account authentication tests | `flutter test` on the new multi-account suite plus the two existing test files for the same classes (listed in section 4). Fails if any test fails. |
 
-### `android-build` (Android debug APK)
+### `android-build` (Android release APK)
 
 Runs only after `flutter-ci` succeeds, and not for fork PRs (they have no secrets).
 
@@ -48,8 +48,8 @@ Runs only after `flutter-ci` succeeds, and not for fork PRs (they have no secret
 | Set up Java | Temurin 17 (required by the Android Gradle Plugin 8.7) with a Gradle cache. |
 | Set up Flutter | Same pinned version as above. |
 | Restore Firebase client config | Writes `FIREBASE_OPTIONS_DART` to `lib/firebase_options.dart` and `GOOGLE_SERVICES_JSON` to `android/app/google-services.json` (also git-ignored). Fails if either secret is missing, or if the Google services file is not valid JSON. The contents are never printed. |
-| Build debug APK | `flutter build apk --debug` |
-| Upload APK | `actions/upload-artifact@v4`, artifact **`authsync-debug-apk`**, file `app-debug.apk`, kept for **7 days**. Fails if the APK was not produced. |
+| Build release APK | `flutter build apk --release`. Uses the project's `release` build type, which is signed with the **debug key** (`android/app/build.gradle`), so no keystore is needed. |
+| Upload APK | `actions/upload-artifact@v4`, artifact **`authsync-release-apk`**, file `app-release.apk`, kept for **7 days**. Fails if the APK was not produced. |
 
 ### `backend-ci` (Backend CI)
 
@@ -165,7 +165,7 @@ flutter test test/features/accounts/multi_account_flow_test.dart \
 flutter test
 
 # APK (needs lib/firebase_options.dart and android/app/google-services.json)
-flutter build apk --debug
+flutter build apk --release
 
 # backend
 cd authsync-server && npm ci && npm test
@@ -207,7 +207,7 @@ both files from it.
 them:** Firebase Admin service-account keys (`serviceAccountKey.json`,
 `FIREBASE_SERVICE_ACCOUNT_KEY`), signing keystores, or any API secret. The
 workflow does not need them: the backend tests run without Firebase
-credentials and the APK is a debug build signed with the debug key. Keep the
+credentials and the APK is signed with the debug key, not a private keystore. Keep the
 Admin key only on the server that runs the backend.
 
 How the workflow protects secrets:
@@ -239,12 +239,15 @@ How the workflow protects secrets:
 
 1. Open the successful run in the **Actions** tab.
 2. Scroll to **Artifacts** at the bottom of the run summary.
-3. Click **authsync-debug-apk** to download a zip containing `app-debug.apk`.
+3. Click **authsync-release-apk** to download a zip containing `app-release.apk`.
 4. Unzip, copy the APK to an Android device and install it (allow installs from
-   unknown sources), or run `adb install app-debug.apk`.
+   unknown sources), or run `adb install app-release.apk`.
 
-Artifacts expire after 7 days. The APK is a debug build with the default
-`com.example.authsync` application id, meant for testing only.
+Artifacts expire after 7 days. The APK is a release build (optimized, no debug
+tooling) but it is signed with the **debug key** and has the default
+`com.example.authsync` application id, so it is for testing and sideloading
+only. It cannot be uploaded to the Play Store; that needs a private keystore,
+stored as repository secrets, and a unique application id.
 
 ## 10. Limitations and future improvements
 
@@ -270,6 +273,6 @@ Artifacts expire after 7 days. The APK is a debug build with the default
   still work, so switching to an account that has not been used for over an
   hour will normally ask for that account's password. The tests document this
   behaviour; it is how the app is designed today.
-- No release signing, Play Store upload, iOS build, or backend deployment.
+- No private-key release signing, Play Store upload, iOS build, or backend deployment.
 - No dependency scanning or caching of the pub cache beyond the Flutter action's
   own cache.

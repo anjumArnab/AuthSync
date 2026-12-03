@@ -87,10 +87,10 @@ jobs:
           test/features/auth/auth_service_sign_in_test.dart
 
   # ---------------------------------------------------------------------------
-  # Stage 2: debug APK (only after Flutter CI succeeds)
+  # Stage 2: release APK (only after Flutter CI succeeds)
   # ---------------------------------------------------------------------------
   android-build:
-    name: Android debug APK
+    name: Android release APK
     needs: flutter-ci
     # Fork PRs have no secrets, so a real build is impossible there.
     if: github.event.pull_request.head.repo.fork != true
@@ -137,14 +137,16 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Build debug APK
-        run: flutter build apk --debug
+      # Signed with the debug key (see android/app/build.gradle), so it is for
+      # testing/sideloading, not for the Play Store.
+      - name: Build release APK
+        run: flutter build apk --release
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: authsync-debug-apk
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          name: authsync-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
           retention-days: 7
           if-no-files-found: error
 
