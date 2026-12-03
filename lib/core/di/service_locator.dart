@@ -1,6 +1,8 @@
 import 'package:get_it/get_it.dart';
+import 'package:go_router/go_router.dart';
 import '../constants/api_constants.dart';
 import '../network/api_client.dart';
+import '../routing/route_helper.dart';
 import '../../features/accounts/data/account_storage_service.dart';
 import '../../features/accounts/data/multi_account_manager.dart';
 import '../../features/accounts/providers/accounts_provider.dart';
@@ -13,6 +15,7 @@ final GetIt sl = GetIt.instance;
 
 void setupServiceLocator() {
   // Core
+  sl.registerLazySingleton<GoRouter>(() => RouteHelper.createRouter());
   sl.registerLazySingleton<ApiClient>(
     () => ApiClient(baseUrl: ApiConstants.baseUrl),
   );

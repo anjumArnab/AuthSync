@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../core/di/service_locator.dart';
 import '../providers/profile_provider.dart';
+import '../../../core/routing/route_helper.dart';
 
 class ProfilePage extends StatelessWidget {
   const ProfilePage({super.key});
@@ -54,11 +55,7 @@ class _ProfileView extends StatelessWidget {
       await context.read<ProfileProvider>().signOut();
       if (context.mounted) {
         SnackBarHelper.success(context, 'Signed out successfully');
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          '/sign-in',
-          (Route<dynamic> route) => false,
-        );
+        RouteHelper.goSignIn(context);
       }
     } catch (e) {
       if (context.mounted) {
@@ -69,30 +66,30 @@ class _ProfileView extends StatelessWidget {
 
   Future<void> _navigateToUpdateEmail(BuildContext context) async {
     final profile = context.read<ProfileProvider>();
-    final result = await Navigator.pushNamed(context, '/update-email');
+    final result = await RouteHelper.pushUpdateEmail(context);
 
     // Refresh user data if email was updated
     if (result == true) profile.load();
   }
 
   void _navigateToChangePassword(BuildContext context) {
-    Navigator.pushNamed(context, '/change-password');
+    RouteHelper.pushChangePassword(context);
   }
 
   void _navigateToEmailVerification(BuildContext context) {
-    Navigator.pushNamed(context, '/verify-email');
+    RouteHelper.pushVerifyEmail(context);
   }
 
   Future<void> _navigateToMultipleAccounts(BuildContext context) async {
     final profile = context.read<ProfileProvider>();
-    final result = await Navigator.pushNamed(context, '/account');
+    final result = await RouteHelper.pushAccounts(context);
 
     // If account was switched, refresh the profile page
     if (result == true) profile.load();
   }
 
   void _navigateToDeleteAccount(BuildContext context) {
-    Navigator.pushNamed(context, '/delete-account');
+    RouteHelper.pushDeleteAccount(context);
   }
 
   @override

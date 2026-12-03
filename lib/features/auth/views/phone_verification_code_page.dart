@@ -7,6 +7,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../data/auth_service.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class PhoneVerificationCodePage extends StatefulWidget {
   final String verificationId;
@@ -171,11 +172,13 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
             });
             // Update verification ID for the new code
 
-            Navigator.pushNamed(context, '/phone-verification-code',
-                arguments: {
-                  'verificationId': verificationId,
-                  'phoneNumber': widget.phoneNumber,
-                });
+            RouteHelper.replaceWithPhoneVerificationCode(
+              context,
+              PhoneVerificationArgs(
+                verificationId: verificationId,
+                phoneNumber: widget.phoneNumber,
+              ),
+            );
             SnackBarHelper.success(context, 'New verification code sent!');
           }
         },
@@ -225,7 +228,7 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
             TextButton(
               onPressed: () {
                 Navigator.of(context).pop(); // Close dialog
-                Navigator.of(context).pop(); // Go back to previous page
+                RouteHelper.back(this.context); // Go back to previous page
                 // Optionally navigate to home/main page
               },
               child: const Text('Continue'),
@@ -256,7 +259,7 @@ class _PhoneVerificationCodePageState extends State<PhoneVerificationCodePage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Phone Sign In',

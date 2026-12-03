@@ -6,6 +6,7 @@ import '../../auth/data/auth_service.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../../auth/widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class DeleteAccountPage extends StatefulWidget {
   const DeleteAccountPage({super.key});
@@ -56,10 +57,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
       // Navigate to sign in page or home (remove all previous routes)
       if (mounted) {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          '/signin',
-          (Route<dynamic> route) => false,
-        );
+        RouteHelper.goSignIn(context);
       }
     } catch (e) {
       // Show error message
@@ -77,7 +75,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
 
   void _cancel() {
     if (!_isLoading) {
-      Navigator.of(context).pop();
+      RouteHelper.back(context);
     }
   }
 
@@ -97,7 +95,7 @@ class _DeleteAccountPageState extends State<DeleteAccountPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: _isLoading ? null : () => Navigator.of(context).pop(),
+          onPressed: _isLoading ? null : () => RouteHelper.back(context),
         ),
         title: const Text(
           'Delete Account',

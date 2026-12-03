@@ -4,6 +4,7 @@ import '../data/auth_service.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class CreateAccountPage extends StatefulWidget {
   const CreateAccountPage({super.key});
@@ -81,7 +82,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
 
         // Navigate to ProfilePage
         if (mounted) {
-          Navigator.pushNamed(context, '/profile');
+          RouteHelper.goProfile(context);
         }
       }
     } catch (e) {
@@ -107,9 +108,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Create Account',
@@ -333,7 +332,7 @@ class _CreateAccountPageState extends State<CreateAccountPage> {
                     children: [
                       WidgetSpan(
                         child: GestureDetector(
-                          onTap: () => Navigator.pushNamed(context, '/sign-in'),
+                          onTap: () => RouteHelper.pushSignIn(context),
                           child: const Text(
                             'Sign In',
                             style: TextStyle(

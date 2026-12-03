@@ -4,6 +4,7 @@ import '../data/auth_service.dart';
 import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class SignInPage extends StatefulWidget {
   const SignInPage({super.key});
@@ -52,8 +53,7 @@ class _SignInPageState extends State<SignInPage> {
 
         // Navigate to ProfilePage
         if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(
-              context, '/profile', (Route<dynamic> route) => false);
+          RouteHelper.goProfile(context);
         }
       }
     } catch (e) {
@@ -82,8 +82,7 @@ class _SignInPageState extends State<SignInPage> {
 
         // Navigate to ProfilePage
         if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(
-              context, '/profile', (Route<dynamic> route) => false);
+          RouteHelper.goProfile(context);
         }
       }
     } catch (e) {
@@ -106,8 +105,7 @@ class _SignInPageState extends State<SignInPage> {
 
         // Navigate to ProfilePage
         if (mounted) {
-          Navigator.pushNamedAndRemoveUntil(
-              context, '/profile', (Route<dynamic> route) => false);
+          RouteHelper.goProfile(context);
         }
       }
     } catch (e) {
@@ -127,9 +125,7 @@ class _SignInPageState extends State<SignInPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Sign In',
@@ -215,7 +211,7 @@ class _SignInPageState extends State<SignInPage> {
                       alignment: Alignment.centerRight,
                       child: TextButton(
                         onPressed: () {
-                          Navigator.pushNamed(context, '/forgot-password');
+                          RouteHelper.pushForgotPassword(context);
                         },
                         child: const Text(
                           'Forgot Password?',
@@ -293,8 +289,7 @@ class _SignInPageState extends State<SignInPage> {
                       icon: Icons.phone_android,
                       iconColor: const Color(0xFF10B981),
                       text: 'Continue with Phone',
-                      onTap: () => Navigator.of(context)
-                          .pushNamed('/phone-verification'),
+                      onTap: () => RouteHelper.pushPhoneVerification(context),
                     ),
 
                     // Flexible spacer that grows to push content to bottom
@@ -314,8 +309,8 @@ class _SignInPageState extends State<SignInPage> {
                           children: [
                             WidgetSpan(
                               child: GestureDetector(
-                                onTap: () => Navigator.pushNamed(
-                                    context, '/create-account'),
+                                onTap: () =>
+                                    RouteHelper.pushCreateAccount(context),
                                 child: const Text(
                                   'Sign Up',
                                   style: TextStyle(

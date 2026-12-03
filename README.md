@@ -70,6 +70,7 @@ lib/
 ├─ core/
 │  ├─ constants/              # ApiConstants (base URL, paths, timeout)
 │  ├─ network/                # ApiClient + ApiException
+│  ├─ routing/                # RouteHelper: GoRouter config, auth redirect, navigation helpers
 │  └─ di/                     # get_it service locator
 ├─ features/
 │  ├─ auth/                   # AuthService, sign-in / sign-up / verification pages
@@ -190,6 +191,7 @@ flutter test
 
 | Class | Purpose |
 |-------|---------|
+| `RouteHelper` | Route paths, `GoRouter` setup with auth redirect, typed navigation helpers |
 | `ApiClient` | HTTP wrapper: base URL, auth header, timeout, typed `ApiException` errors |
 | `AuthService` | Main authentication interface |
 | `MultiAccountManager` | Account switching logic |

@@ -6,6 +6,7 @@ import '../../../shared/widgets/snack_bar_helper.dart';
 import '../../../shared/widgets/custom_button.dart';
 import '../data/auth_service.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class EmailVerificationPage extends StatefulWidget {
   const EmailVerificationPage({super.key});
@@ -155,7 +156,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Colors.black),
-          onPressed: () => Navigator.pop(context),
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Email Verification',
@@ -263,7 +264,7 @@ class _EmailVerificationPageState extends State<EmailVerificationPage> {
         if (isVerified)
           CustomButton(
               label: 'Continue',
-              onPressed: () => Navigator.pop(context),
+              onPressed: () => RouteHelper.back(context),
               backgroundColor: const Color(0xFF10B981))
         else ...[
           CustomButton(

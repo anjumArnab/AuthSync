@@ -6,6 +6,7 @@ import '../widgets/gradient_button.dart';
 import '../widgets/auth_field.dart';
 import '../data/auth_service.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/routing/route_helper.dart';
 
 class PhoneVerificationPage extends StatefulWidget {
   const PhoneVerificationPage({
@@ -109,9 +110,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
         elevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back, color: Color(0xFF2D3748)),
-          onPressed: () {
-            Navigator.of(context).pop();
-          },
+          onPressed: () => RouteHelper.back(context),
         ),
         title: const Text(
           'Phone Sign In',
@@ -403,13 +402,15 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
               GradientButton(
                 label: 'Continue',
                 onTap: () {
-                  Navigator.of(context).pop();
+                  Navigator.of(context).pop(); // Close dialog
                   if (_verificationId != null) {
-                    Navigator.pushNamed(context, '/phone-verification-code',
-                        arguments: {
-                          'verificationId': _verificationId!,
-                          'phoneNumber': _getFullPhoneNumber(),
-                        });
+                    RouteHelper.pushPhoneVerificationCode(
+                      this.context,
+                      PhoneVerificationArgs(
+                        verificationId: _verificationId!,
+                        phoneNumber: _getFullPhoneNumber(),
+                      ),
+                    );
                   } else {
                     SnackBarHelper.error(context,
                         'Verification ID not available. Please try again.');
@@ -423,4 +424,3 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
     );
   }
 }
-
