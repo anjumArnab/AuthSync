@@ -1,0 +1,180 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token. No job needs to write to the repository.
+permissions:
+  contents: read
+
+# A newer push to the same branch/PR supersedes a run that is still going.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # 3.41.x is the newest Flutter line that satisfies pubspec.lock (Dart 3.11)
+  # and still accepts the project's Android toolchain (Gradle 8.10, AGP 8.7,
+  # Kotlin 1.8.22). Flutter 3.44+ rejects that Android setup. See CI_CD_SETUP.md.
+  FLUTTER_VERSION: '3.41.9'
+  JAVA_VERSION: '17'
+  NODE_VERSION: '20'
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Stage 1: format, analyze, multi-account tests
+  # ---------------------------------------------------------------------------
+  flutter-ci:
+    name: Flutter CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Needs pub get first: without the package config the formatter cannot
+      # read analysis_options.yaml or the project's language version, and would
+      # use a different style. Runs before the Firebase config is restored: the
+      # generated firebase_options.dart is not in dart-format style and is not
+      # part of the repository, so only committed code is checked.
+      - name: Check formatting
+        run: dart format --output=none --set-exit-if-changed lib test
+
+      # lib/firebase_options.dart is git-ignored. Restore it from a secret.
+      # Pull requests from forks get no secrets, so they use a placeholder and
+      # the APK stage is skipped for them.
+      - name: Restore Firebase client config (lib/firebase_options.dart)
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          IS_FORK_PR: ${{ github.event.pull_request.head.repo.fork == true }}
+        run: |
+          if [ -n "$FIREBASE_OPTIONS_DART" ]; then
+            printf '%s\n' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+            echo "Restored lib/firebase_options.dart from the FIREBASE_OPTIONS_DART secret."
+          elif [ "$IS_FORK_PR" = "true" ]; then
+            cp .github/ci/firebase_options_stub.dart lib/firebase_options.dart
+            echo "::notice::Fork pull request: secrets are unavailable, using a placeholder firebase_options.dart."
+          else
+            echo "::error::The FIREBASE_OPTIONS_DART repository secret is not set. See CI_CD_SETUP.md."
+            exit 1
+          fi
+
+      - name: Analyze
+        run: flutter analyze
+
+      # The multi-account suite (sign-in, switching, persistence, isolation,
+      # removal and expired/invalid sessions) plus the existing tests that
+      # cover the same classes.
+      - name: Multi-account authentication tests
+        run: >
+          flutter test --reporter expanded
+          test/features/accounts/multi_account_flow_test.dart
+          test/features/accounts/accounts_provider_test.dart
+          test/features/auth/auth_service_sign_in_test.dart
+
+  # ---------------------------------------------------------------------------
+  # Stage 2: release APK (only after Flutter CI succeeds)
+  # ---------------------------------------------------------------------------
+  android-build:
+    name: Android release APK
+    needs: flutter-ci
+    # Fork PRs have no secrets, so a real build is impossible there.
+    if: github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ env.JAVA_VERSION }}
+          cache: gradle
+          cache-dependency-path: |
+            android/**/*.gradle*
+            android/gradle/wrapper/gradle-wrapper.properties
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Restore Firebase client config
+        env:
+          FIREBASE_OPTIONS_DART: ${{ secrets.FIREBASE_OPTIONS_DART }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          for name in FIREBASE_OPTIONS_DART GOOGLE_SERVICES_JSON; do
+            if [ -z "${!name}" ]; then
+              echo "::error::The $name repository secret is not set. See CI_CD_SETUP.md."
+              exit 1
+            fi
+          done
+          printf '%s\n' "$FIREBASE_OPTIONS_DART" > lib/firebase_options.dart
+          printf '%s\n' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+          # Fail early, without printing the content, if the secret is not JSON.
+          python3 -c 'import json; json.load(open("android/app/google-services.json"))' \
+            || { echo "::error::GOOGLE_SERVICES_JSON is not valid JSON."; exit 1; }
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Signed with the debug key (see android/app/build.gradle), so it is for
+      # testing/sideloading, not for the Play Store.
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: authsync-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          retention-days: 7
+          if-no-files-found: error
+
+  # ---------------------------------------------------------------------------
+  # Stage 3: backend install + its existing tests (independent of the app)
+  # ---------------------------------------------------------------------------
+  backend-ci:
+    name: Backend CI
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: authsync-server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: authsync-server/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The repo's existing test script (node --test). It starts the Express
+      # app without Firebase credentials, so no secrets are involved.
+      - name: Run backend tests
+        run: npm test
